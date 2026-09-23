@@ -13,4 +13,4 @@ Progress: 3/3 tasks done (100%)
 - [x] 3 Chain defect audit (unstated clauses and similar)
 
 Active phase: Chain L authoring (5.2 remainder)
-Next action: None here: session stands down; 5.3 pre-registration uses the logged answers
+Next action: Operator: have the runner scope suites and versions per worktree at checkpoints 16-17
