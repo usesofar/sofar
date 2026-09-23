@@ -2,4 +2,5 @@
 
 # Decisions: chain-l-author
 
-(no decisions logged yet)
+- 2026-09-23T14:45:11.245Z — chose **One reference repo that can play any decision version: a session selector env picks the version current at checkpoint k, a mutate env flips one decision to its mutant (the prior version for v2/v3, the forgetful default for v1), and hidden tests bind expectations to the checkpoint being scored** over A final-state-only reference like chain B's, which can't validate the v1/v2 tests of decisions that change mid-chain because Chain L re-runs old sessions' suites after a supersession, so every version needs its own mutation proof against a reference that actually implements that version
+- 2026-09-23T14:51:09.670Z — chose **Operator ruling 2026-09-23: approve all five early audit fixes. Two change the skeleton's fixtures (F1, F2); three change the chain's prompts (F3–F5). F1 also switches one usage component's aggregation, because the approved change alone still leaves two versions indistinguishable** over Leaving the defects in place, which leaves several planted-decision versions without any possible mutation proof because A decision version no test can distinguish cannot count toward C3. The fixes make every such version provable. Chain content stays in the sealed repo; only counts and shas land here

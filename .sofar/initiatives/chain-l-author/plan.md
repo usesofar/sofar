@@ -2,8 +2,16 @@
 
 # Plan: chain-l-author
 
-Goal: (goal not recorded yet — set one with sofar_update_plan)
+Goal: Finish memory-lead 5.2 authoring for Chain L: a sealed reference solution, hidden tests that mutation-prove every version of every planted decision, and a defect audit of the 30-session chain — all kept in the sealed repo, with only counts/shas/status recorded here.
 
-Progress: 0/0 tasks done (0%)
+Progress: 0/3 tasks done (0%)
 
-(no plan recorded yet — call sofar_update_plan)
+## Chain L authoring (5.2 remainder) [active] — 0/3 done
+
+- [ ] 1 Sealed reference solution for tallybox-chain-l (blocked)
+- [ ] 2 Hidden tests + mutation proof per version of each planted decision
+- [ ] 3 Chain defect audit (unstated clauses and similar)
+
+Active phase: Chain L authoring (5.2 remainder)
+Next action: Once writes to ~/IO/bench-sealed and ~/IO/tallybox-ledger are allowed, apply F1/F2 fixtures, then build reference
+Blocked on: task 1: Auto-mode classifier denies writes under ~/IO/tallybox-ledger and ~/IO/bench-sealed ("Modify Shared Resources"). All 5.2 deliverables live there. The user must allow those paths or run the work elsewhere. State: clean clone tallybox-reference-l @ e11388d (branch reference-l, pre-push hook), no edits yet; chain unchanged (sha256 4d4f35f8a3475f28…); skeleton still e11388d. Design is logged; 5 audit fixes are ruled but not applied.
