@@ -4,14 +4,13 @@
 
 Goal: Finish memory-lead 5.2 authoring for Chain L: a sealed reference solution, hidden tests that mutation-prove every version of every planted decision, and a defect audit of the 30-session chain — all kept in the sealed repo, with only counts/shas/status recorded here.
 
-Progress: 2/3 tasks done (66%)
+Progress: 3/3 tasks done (100%)
 
-## Chain L authoring (5.2 remainder) [active] — 2/3 done
+## Chain L authoring (5.2 remainder) [active] — 3/3 done
 
 - [x] 1 Sealed reference solution for tallybox-chain-l
 - [x] 2 Hidden tests + mutation proof per version of each planted decision
-- [ ] 3 Chain defect audit (unstated clauses and similar) (blocked)
+- [x] 3 Chain defect audit (unstated clauses and similar)
 
 Active phase: Chain L authoring (5.2 remainder)
-Next action: Apply the operator's rulings on audit A1-A6/A9/A18, re-validate, re-pin
-Blocked on: task 3: Audit written, AUDIT-L.md sha256 c0a8f35b…: 2 severe, 7 moderate, 9 minor. Blocked on an operator ruling: prompt fixes for A1, A2, A5, A6; skeleton fixes for A3, A4, A9; and whether P-suite re-runs count toward C3 (A18).
+Next action: Hand the seal to memory-lead 5.3 pre-registration (pins in SEAL.md @ 8ae9f8d)
