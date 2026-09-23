@@ -13,4 +13,4 @@ Progress: 3/3 tasks done (100%)
 - [x] 3 Chain defect audit (unstated clauses and similar)
 
 Active phase: Chain L authoring (5.2 remainder)
-Next action: None here: session stands down; claims L-C8, L-C10a, L-C5-commit move to round 4
+Next action: None here: session stands down; 5.3 pre-registration uses the logged answers
