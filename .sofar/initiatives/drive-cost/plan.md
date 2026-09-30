@@ -4,11 +4,11 @@
 
 Goal: Make sofar drive cheap by default without losing continuity: saved drive defaults (threshold, window, cost cap) applied to every run, context-gauge handoff on by default when the adapter knows the model window, and a real per-task cost line (cache read / cache write / output) in place of the summed ctx-token figure. Measured on the linked-context runs of 2026-09-29 (4.1: 39.3M summed ctx, 99% cache reads, 149 turns, 410k peak).
 
-Progress: 0/9 tasks done (0%)
+Progress: 1/9 tasks done (11%)
 
-## Phase 1 — Measure [pending] — 0/1 done
+## Phase 1 — Measure [pending] — 1/1 done
 
-- [ ] 1.1 Baseline from the 2026-09-29 linked-context runs: per task summed ctx, cache read/write, output, turns, peak ctx (task policy, runs 01M3PD3J… and 01M3PQW5…) vs the threshold-25% run 01M3PZHS…; PREDICT the saving before 2.x ships (bench-refresh D10)
+- [x] 1.1 Baseline from the 2026-09-29 linked-context runs: per task summed ctx, cache read/write, output, turns, peak ctx (task policy, runs 01M3PD3J… and 01M3PQW5…) vs the threshold-25% run 01M3PZHS…; PREDICT the saving before 2.x ships (bench-refresh D10)
 
 ## Phase 2 — Defaults [pending] — 0/6 done
 
@@ -27,4 +27,5 @@ Progress: 0/9 tasks done (0%)
 
 - [ ] 4.1 Same-task A/B (task policy vs threshold default) on a 4.1-sized task: total tokens, verify pass rate, rework after mid-task handoff; ship the default only if verify pass rate holds (blocked)
 
+Next action: 2.1: saved drive defaults in ~/.config/sofar/config.json on the keep-awake pattern
 Blocked on: task 4.1: Needs the operator's go-ahead: a live same-task A/B spends quota, and driven sessions cannot build the bench profile outside the worktree (linked-context 6.3 precedent). Ask before running.
