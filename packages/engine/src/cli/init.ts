@@ -2560,7 +2560,7 @@ const SHIPPED_MATCHERS: Partial<Record<ShimSpec['event'], readonly string[]>> = 
   PostToolUse: ['Edit|Write|MultiEdit|Bash'],
 }
 const SHIPPED_CURSOR_MATCHERS: Partial<Record<ShimSpec['event'], readonly string[]>> = {
-  PostToolUse: ['Shell|Write'],
+  PostToolUse: ['Shell|Write', 'Shell|Write|Read'],
 }
 
 /** Widen a shipped matcher on `entry` to `current`; true when it changed. */
@@ -2680,7 +2680,7 @@ export const CURSOR_HOOKS: Readonly<
   SessionStart: { event: 'sessionStart' },
   UserPromptSubmit: { event: 'beforeSubmitPrompt' },
   PreToolUse: { event: 'preToolUse', matcher: 'Shell' },
-  PostToolUse: { event: 'postToolUse', matcher: 'Shell|Write|Read' },
+  PostToolUse: { event: 'postToolUse', matcher: 'Shell|Write|StrReplace|Read' },
   PostToolUseFailure: { event: 'postToolUseFailure', matcher: 'Shell|Write' },
   Stop: { event: 'stop', loop_limit: 1 },
   SessionEnd: { event: 'sessionEnd' },

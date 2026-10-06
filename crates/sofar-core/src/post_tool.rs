@@ -519,8 +519,8 @@ fn scope_notice(
     slug: &str,
     session: &str,
     subjects: &[NoticeSubject],
+    index: &GuardIndex,
 ) -> Vec<String> {
-    let index = refresh_guards(layout);
     let memories_on = memory_surfacing_enabled() && !index.memories.is_empty();
     if (index.scoped.is_empty() && !memories_on) || subjects.is_empty() {
         return Vec::new();
@@ -540,7 +540,7 @@ fn scope_notice(
         // (entry, tier, depth): an until-scoped decision is never a candidate,
         // a superseded one is out while retirement is on.
         let mut hits: Vec<(Entry<'_>, usize, usize)> =
-            scope_hits_for_subject(&index, *domain, subject)
+            scope_hits_for_subject(index, *domain, subject)
                 .into_iter()
                 .filter(|h| {
                     h.decision.until.is_none() && !(retire && h.decision.superseded_by.is_some())
@@ -559,7 +559,7 @@ fn scope_notice(
         // A memory names a path or nothing (r3-fixes D20), and a replaced one
         // is never told.
         if *domain == GuardDomain::Path && memories_on {
-            for h in memory_hits_for_subject(&index, subject) {
+            for h in memory_hits_for_subject(index, subject) {
                 if h.memory.superseded_by.is_none() {
                     hits.push((Entry::Memory(h.memory), 2, h.depth));
                 }
@@ -598,7 +598,7 @@ fn scope_notice(
     if notices.is_empty() {
         return Vec::new();
     }
-    let rows = stored_relevance(layout, &index, &notices);
+    let rows = stored_relevance(layout, index, &notices);
     let ordered = order_notices(notices, slug, &rows);
     let rendered: Vec<String> = ordered
         .iter()
@@ -625,6 +625,57 @@ fn scope_notice(
     let mut lines: Vec<String> = rendered[..kept].to_vec();
     lines.extend(over);
     lines
+}
+
+/// `tripwireNotice` (r4-fixes A7): one line per rule whose rejected or
+/// retired tokens this call's edits added, inside the rule's scope, each
+/// (rule, token) told once a session. Warn only.
+fn tripwire_notice(
+    layout: &Layout,
+    root: &str,
+    slug: &str,
+    session: &str,
+    hook: &Object,
+    index: &GuardIndex,
+) -> Vec<String> {
+    use crate::tripwire::{
+        TRIPWIRE_LINES_MAX, TripwireMode, edit_texts, tripwire_hits, tripwire_line, tripwire_mode,
+        tripwire_subject,
+    };
+    let mode = tripwire_mode();
+    if mode == TripwireMode::Off {
+        return Vec::new();
+    }
+    let edits = edit_texts(hook);
+    if edits.is_empty() {
+        return Vec::new();
+    }
+    let cwd = str_field(hook, "cwd").unwrap_or(root);
+    let rel = |path: &str| -> Option<String> {
+        let r = posix_relative(root, &crate::resolve::posix_resolve(cwd, path));
+        (!(r.is_empty()
+            || r.starts_with("..")
+            || r.starts_with('/')
+            || r == ".sofar"
+            || r.starts_with(".sofar/")))
+        .then_some(r)
+    };
+    let told: std::collections::HashSet<String> = read_told(layout, session).into_iter().collect();
+    let mut hits = tripwire_hits(&index.scoped, &edits, rel, &told, mode);
+    hits.truncate(TRIPWIRE_LINES_MAX);
+    if hits.is_empty() {
+        return Vec::new();
+    }
+    let keys: Vec<String> = hits
+        .iter()
+        .flat_map(|h| {
+            h.tokens
+                .iter()
+                .map(|t| told_key(&h.decision.id, &tripwire_subject(t)))
+        })
+        .collect();
+    add_told(layout, session, &keys);
+    hits.iter().map(|h| tripwire_line(h, slug)).collect()
 }
 
 /// `READ_SUBJECTS_MAX` and the shell scan's bounds (memory-lead 2.1, D6).
@@ -828,7 +879,13 @@ pub fn handle_post_tool(root: &Path, input: &str) -> CmdResult {
         let read_only = calls.is_empty() && layout.initiatives_root().exists();
         let mut lines = driven;
         if read_only {
-            lines.extend(scope_notice(&layout, "", session, &read_subjects));
+            lines.extend(scope_notice(
+                &layout,
+                "",
+                session,
+                &read_subjects,
+                &refresh_guards(&layout),
+            ));
         }
         return injected(lines);
     };
@@ -844,7 +901,11 @@ pub fn handle_post_tool(root: &Path, input: &str) -> CmdResult {
         })
         .collect();
     subjects.extend(read_subjects);
-    let notice = scope_notice(&layout, &slug, session, &subjects);
+    let index = refresh_guards(&layout);
+    let mut notice = scope_notice(&layout, &slug, session, &subjects, &index);
+    notice.extend(tripwire_notice(
+        &layout, &root_str, &slug, session, &hook, &index,
+    ));
     let Some(call) = calls.first() else {
         let mut lines = driven;
         lines.extend(notice);

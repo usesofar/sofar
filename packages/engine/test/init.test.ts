@@ -849,7 +849,7 @@ describe('Cursor wiring (r1-fixes 6.2/6.6, D34)', () => {
       expect(entry?.loop_limit).toBe(spec.loop_limit)
     }
     expect(cursor.hooks.stop?.[0]?.loop_limit).toBe(1)
-    expect(cursor.hooks.postToolUse?.[0]?.matcher).toBe('Shell|Write|Read')
+    expect(cursor.hooks.postToolUse?.[0]?.matcher).toBe('Shell|Write|StrReplace|Read')
   })
 
   it('registers the same sofar server in .cursor/mcp.json as in .mcp.json', () => {
@@ -943,7 +943,7 @@ describe('re-init widens a matcher sofar shipped earlier (memory-lead 2.1, D6)',
 
     runInit(root)
     const after = readJSON(path) as { hooks: Record<string, Array<Record<string, unknown>>> }
-    expect(after.hooks.postToolUse?.map((e) => e.matcher)).toEqual(['Shell|Write|Read'])
+    expect(after.hooks.postToolUse?.map((e) => e.matcher)).toEqual(['Shell|Write|StrReplace|Read'])
     // The failure hook's matcher did not change in 2.1, so nothing touches it.
     expect(after.hooks.postToolUseFailure?.[0]?.matcher).toBe('Shell|Write')
   })

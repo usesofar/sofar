@@ -58,6 +58,10 @@ pub struct ScopedDecision {
     pub superseded_by: Option<f64>,
     /// File tokens of chose, over, rule and the check's command.
     pub mentions: Vec<String>,
+    /// The tripwire's sets (r4-fixes A7, `core/tripwire.ts`): ruled entries
+    /// only, each present only when non-empty.
+    pub rejected: Option<Vec<String>>,
+    pub retired: Option<Vec<String>>,
 }
 
 /// A promoted memory that names a file (`ScopedMemory`, r3-fixes 2.11, D20):
@@ -208,6 +212,14 @@ impl ScopedDecision {
             "mentions",
             Json::Arr(self.mentions.iter().map(|m| Json::Str(m.clone())).collect()),
         );
+        for (key, set) in [("rejected", &self.rejected), ("retired", &self.retired)] {
+            if let Some(set) = set {
+                d.insert(
+                    key,
+                    Json::Arr(set.iter().map(|t| Json::Str(t.clone())).collect()),
+                );
+            }
+        }
         // Set after the push, so it follows `mentions` in the TypeScript object.
         if let Some(by) = self.superseded_by {
             d.insert("superseded_by", Json::Num(by));
@@ -244,7 +256,26 @@ impl ScopedDecision {
                 .iter()
                 .map(|m| m.as_str().map(str::to_owned))
                 .collect::<Option<_>>()?,
+            rejected: strings(g.get("rejected"))?,
+            retired: strings(g.get("retired"))?,
         })
+    }
+}
+
+/// An optional array of strings: absent is `Some(None)`, malformed is `None`.
+#[allow(
+    clippy::option_option,
+    reason = "absent and malformed are different answers"
+)]
+fn strings(v: Option<&Json>) -> Option<Option<Vec<String>>> {
+    match v {
+        None => Some(None),
+        Some(v) => Some(Some(
+            v.as_arr()?
+                .iter()
+                .map(|t| t.as_str().map(str::to_owned))
+                .collect::<Option<_>>()?,
+        )),
     }
 }
 
@@ -411,6 +442,7 @@ impl SlugReducer for GuardReducer {
     }
     /// `applyGuard`: the decision-scope half, mirroring the fold's own
     /// bookkeeping — the same ordinals and the same supersession marks.
+    #[allow(clippy::too_many_lines, reason = "a verbatim port of applyGuard")]
     fn apply(&self, state: &mut SlugGuardState, event: &IndexedEvent, slug: &str) {
         if event.event_type == "memory_promoted" {
             apply_memory(state, event, slug);
@@ -431,6 +463,7 @@ impl SlugReducer for GuardReducer {
         // Supersession, exactly as the fold resolves it: inert when it points
         // forward or at itself, or when a rule-less decision names a rule.
         // The last superseder wins the mark, as it does in the fold.
+        let mut replaced: Option<(Option<String>, Option<Vec<String>>)> = None;
         if let Some(handle) = p.get("supersedes").and_then(Json::as_str)
             && let Some(n) = superseded_ordinal(p, handle, state.ids.len(), &state.ids)
             && n.fract() == 0.0
@@ -454,6 +487,7 @@ impl SlugReducer for GuardReducer {
                     .find(|e| e.ordinal.total_cmp(&n).is_eq())
                 {
                     target.superseded_by = Some(ordinal);
+                    replaced = Some((target.rule.clone(), target.retired.clone()));
                 }
             }
         }
@@ -485,6 +519,21 @@ impl SlugReducer for GuardReducer {
         if !ruled && mentions.is_empty() {
             return;
         }
+        // The tripwire's sets (r4-fixes A7): ruled entries only.
+        let quote = rule.and(p.get("quote").and_then(Json::as_str));
+        let (rejected, retired) = if ruled {
+            let chose = text("chose");
+            let rejected = crate::tripwire::rejected_tokens(&chose, &text("over"), rule, quote);
+            let retired = replaced.as_ref().map_or_else(Vec::new, |(r, ret)| {
+                crate::tripwire::retired_tokens(r.as_deref(), ret.as_deref(), &chose, rule, quote)
+            });
+            (
+                (!rejected.is_empty()).then_some(rejected),
+                (!retired.is_empty()).then_some(retired),
+            )
+        } else {
+            (None, None)
+        };
         state.entries.push(ScopedDecision {
             id: event.id.clone(),
             initiative: slug.to_owned(),
@@ -509,6 +558,8 @@ impl SlugReducer for GuardReducer {
             until: until.map(str::to_owned),
             superseded_by: None,
             mentions,
+            rejected,
+            retired,
         });
     }
 }
@@ -796,6 +847,8 @@ pub fn scoped_from_fold(
             mentions: crate::file_mentions::file_mentions(
                 &[d.chose.as_str(), d.over.as_str(), rule.as_str(), cmd].join("\n"),
             ),
+            rejected: None,
+            retired: None,
         });
     }
     out

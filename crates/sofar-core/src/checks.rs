@@ -1624,6 +1624,8 @@ mod gate_tests {
             until: None,
             superseded_by: None,
             mentions: strings(d.get("mentions")),
+            rejected: None,
+            retired: None,
         }
     }
 
@@ -1679,6 +1681,8 @@ mod gate_tests {
                         until: None,
                         superseded_by: None,
                         mentions: Vec::new(),
+                        rejected: None,
+                        retired: None,
                     }
                 })
                 .collect();

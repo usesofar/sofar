@@ -5,6 +5,7 @@ import type { DecisionLoggedPayload, FileTouchedPayload, MemoryPromotedPayload }
 import { GRAPH_RESULT_CAP, matchRecordedPaths } from './adjacency'
 import { writeFileAtomic } from './atomic'
 import { fileMentions, mentionDepth } from './file-mentions'
+import { rejectedTokens, retiredTokens } from './tripwire'
 import { passOverRecord } from './index-pass'
 import { ensureIndexDir, INDEX_SCHEMA_VERSION, indexDir, logStat, logUntouched, readIndexFile, readIndexMeta, writeIndexFile } from './index-store'
 import { type IndexedEvent } from './index-tail'
@@ -194,6 +195,13 @@ export interface ScopedDecision {
    * decision it enforces (D9: agents edit tests to pass them).
    */
   mentions: string[]
+  /**
+   * The tripwire's token sets (r4-fixes A7, core/tripwire): the shaped tokens
+   * of `over` its own words never write, and those only the versions it
+   * replaced wrote. Ruled entries only, each present only when non-empty.
+   */
+  rejected?: string[]
+  retired?: string[]
 }
 
 /**
@@ -329,10 +337,19 @@ function cloneGuards(state: SlugGuardState): SlugGuardState {
     ids: [...state.ids],
     superseded: [...state.superseded],
     until: [...state.until],
-    entries: state.entries.map((e) => ({ ...e, mentions: [...e.mentions] })),
+    entries: state.entries.map(cloneEntry),
     memories: state.memories,
     memory_ids: [...state.memory_ids],
     memory_entries: state.memory_entries.map((m) => ({ ...m, mentions: [...m.mentions] })),
+  }
+}
+
+function cloneEntry(e: ScopedDecision): ScopedDecision {
+  return {
+    ...e,
+    mentions: [...e.mentions],
+    ...(e.rejected !== undefined ? { rejected: [...e.rejected] } : {}),
+    ...(e.retired !== undefined ? { retired: [...e.retired] } : {}),
   }
 }
 
@@ -402,6 +419,7 @@ function applyGuard(state: SlugGuardState, event: IndexedEvent, slug: string): v
   // there is one (memory-lead 2.8, D12), else by the ordinal; inert when it
   // points forward or at itself, or when a rule-less decision names a rule.
   // The last superseder wins the mark, as it does in the fold.
+  let replaced: ScopedDecision | undefined
   if (typeof p.supersedes === 'string') {
     const n = supersededOrdinal(p, ordinal, state.ids)
     if (Number.isInteger(n) && n >= 1 && n < ordinal && (state.ruled[n - 1] !== '1' || ruled)) {
@@ -409,8 +427,8 @@ function applyGuard(state: SlugGuardState, event: IndexedEvent, slug: string): v
         state.superseded.push(n)
         state.superseded.sort((a, b) => a - b)
       }
-      const target = state.entries.find((e) => e.ordinal === n)
-      if (target !== undefined) target.superseded_by = ordinal
+      replaced = state.entries.find((e) => e.ordinal === n)
+      if (replaced !== undefined) replaced.superseded_by = ordinal
     }
   }
   if (typeof p.until === 'string') state.until.push(ordinal)
@@ -434,7 +452,21 @@ function applyGuard(state: SlugGuardState, event: IndexedEvent, slug: string): v
       : {}),
     ...(typeof p.until === 'string' ? { until: p.until } : {}),
     mentions,
+    ...(ruled ? tripwireSets({ chose: p.chose, over: p.over, rule: p.rule, quote: typeof p.quote === 'string' ? p.quote : undefined }, replaced) : {}),
   })
+}
+
+/**
+ * A ruled entry's tripwire sets (r4-fixes A7), from its full text and the
+ * index entry it replaced, if any: each key present only when non-empty.
+ */
+export function tripwireSets(
+  d: { chose: string; over: string; rule?: string; quote?: string },
+  replaced: Pick<ScopedDecision, 'chose' | 'rule' | 'retired'> | undefined,
+): { rejected?: string[]; retired?: string[] } {
+  const rejected = rejectedTokens(d)
+  const retired = replaced === undefined ? [] : retiredTokens(replaced, d)
+  return { ...(rejected.length > 0 ? { rejected } : {}), ...(retired.length > 0 ? { retired } : {}) }
 }
 
 /**

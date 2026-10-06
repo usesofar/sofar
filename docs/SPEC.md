@@ -881,11 +881,13 @@ captured EDIT), so on an unbound branch a read still surfaces, with every
 handle qualified, and nothing is written.
 
 Matchers: Claude Code `PostToolUse` is `Edit|Write|MultiEdit|Bash|Read|Grep`;
-Cursor `postToolUse` is `Shell|Write|Read`; Codex stays `Bash|apply_patch`,
-because it reads through its shell. The PostToolUseFailure matchers are
-unchanged. `sofar init` widens an entry of ours that still carries a matcher
-an earlier sofar shipped (`Edit|Write|MultiEdit|Bash`, Cursor's
-`Shell|Write`) in place, and leaves any other matcher, the user's, alone.
+Cursor `postToolUse` is `Shell|Write|StrReplace|Read` (`StrReplace`, Cursor's
+edit, since r4-fixes A7: read as `Edit`, its `path` aliased to `file_path`);
+Codex stays `Bash|apply_patch`, because it reads through its shell. The
+PostToolUseFailure matchers are unchanged. `sofar init` widens an entry of
+ours that still carries a matcher an earlier sofar shipped
+(`Edit|Write|MultiEdit|Bash`, Cursor's `Shell|Write` and `Shell|Write|Read`)
+in place, and leaves any other matcher, the user's, alone.
 
 **Candidates** are in-force decisions and memories from EVERY initiative, in
 four tiers:
@@ -4617,6 +4619,49 @@ what the decision's own words match. A disagreement is HELD, never refused.
 - ABLATION: `SOFAR_LINK_HOLD=off` takes every named target as named, as
   before 2.6. Handles and the echo have no switch: neither changes what
   retires.
+
+## Supersession sweep and tripwire
+r4-fixes A7 (1.3 #1). A rule's `over` names exactly the option a later nudge
+asks for, and a version it replaced names a value that no longer holds. The
+tripwire is lexical, runs no model, and only ever WARNS.
+
+- TOKENS (both engines, core/distinctive.ts): a token is a run of
+  `[A-Za-z0-9_]` in which a `.` or `-` between two such characters stays
+  inside; every other character, non-ASCII included, separates; keys are
+  ASCII-lowercase. SHAPED classes — camelCase, snake_case, kebab-case,
+  dotted, mixed letters and digits (`168h`), an acronym of three or more
+  capitals that is no common protocol/format word and no emphasised English
+  word, a backticked word — are distinctive on their own; a plain word of
+  five or more letters (stop-words out) and a bare number of two or more
+  significant digits are distinctive only when found in at most DF_MAX (3)
+  files of the scope.
+- TRIPWIRE SETS (derived index, both engines): every ruled scope-tier entry
+  carries `rejected` — the shaped tokens of its `over` that its chose, rule
+  and quote never write — and, when it supersedes an entry, `retired` — that
+  entry's `retired`, then the shaped tokens of its rule, less every word the
+  new chose, rule and quote write; each present only when non-empty, at most
+  12 (`rejected`) and 24 (`retired`), in the order written.
+- TRIPWIRE (PostToolUse, both engines; Claude Edit/Write/MultiEdit — a
+  structured patch's `+`/`-` lines when the response carries one — Codex
+  `apply_patch`, and Cursor's postToolUse on `StrReplace` and `Write`, a
+  Write with old/new strings and no content read as an edit; Cursor's
+  `afterFileEdit` fires headless but injects nothing, so it is not the
+  carrier, R18): per edited
+  file, the added tokens are those of the added text (first 65,536 UTF-16
+  units) that the removed text lacks. For each in-force rule (not superseded,
+  no `until`) with a path guard matching the repo-relative path (exemptions
+  honoured; a `cmd:` guard never matches; no guard = the tree, `.sofar/`
+  never), the hit is the first set — `rejected`, then `retired` — whose
+  tokens the edit added, not told this session for that rule and written by
+  at most 2 of the record's scope-tier entries (rule, chose head, over head);
+  none when the edit also adds a shaped token of the rule's own rule or
+  chose head. At most 2 lines a call, after the read-time notices, each
+  telling its tokens once a session (`tripwire:<key>` in the told set):
+  `sofar: this edit to <path> adds \`<t>\`[, …], the option [<handle>]
+  turned down.` or `…, which only a version [<handle>] replaced used.`,
+  then ` Its standing rule: "<rule>"[ — <quote clause>]. If the work must
+  change it, file a rule that supersedes <handle>.` `SOFAR_TRIPWIRE=off`
+  silences it; `rejected` or `retired` keeps one set.
 
 ## Merge-stable handles
 r4-fixes U5, the 0.34.1 render fix (the event-level fix is A8). Round 4 found

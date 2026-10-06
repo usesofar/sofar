@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { isAbsolute, join, relative, resolve } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { cachedDigestState } from '../core/digest-cache'
 import { readBindingsFile } from '../core/bindings'
 import { currentBranch, recordRoot } from '../core/git'
@@ -74,6 +74,7 @@ import {
 } from '../core/index-tier1'
 import { rankByRelevance, refreshRelevance, relevance, type RelevanceRow } from '../core/index-relevance'
 import { addTold, clearTold, readTold, toldKey } from '../core/told'
+import { editTexts, TRIPWIRE_LINES_MAX, tripwireHits, tripwireLine, tripwireMode, tripwireSubject } from '../core/tripwire'
 import { resolvePeers, type Peer } from '../core/peers'
 import { NUDGE_ENV, nudgeLine, readNudge } from '../driver/nudge'
 import { nextTask } from '../core/drive-queue'
@@ -1206,10 +1207,22 @@ export function handlePostTool(rootDir: string, input: string, declared?: HookHo
 
     // Before the append, never after: the notice asks what this session has
     // already been told, and the current edit is not yet part of that history.
-    const notice = scopeNotice(ctx.sofarDir, rootDir, slug, session, [
-      ...calls.map((c) => ({ domain: c.domain, subject: c.subject, edit: c.type === 'file_touched' })),
-      ...readSubjects,
-    ])
+    let index: GuardIndex | null = null
+    try {
+      index = refreshGuards(ctx.sofarDir)
+    } catch {
+      // A notice that cannot read the index says nothing.
+    }
+    const notice =
+      index === null
+        ? []
+        : [
+            ...scopeNotice(ctx.sofarDir, rootDir, slug, session, [
+              ...calls.map((c) => ({ domain: c.domain, subject: c.subject, edit: c.type === 'file_touched' })),
+              ...readSubjects,
+            ], index),
+            ...tripwireNotice(ctx.sofarDir, rootDir, slug, session, hook, index),
+          ]
     const [call] = calls
     if (call === undefined) return injected([...driven, ...notice])
     const { head } = call
@@ -2285,9 +2298,10 @@ function scopeNotice(
   slug: string,
   session: string,
   subjects: readonly NoticeSubject[],
+  refreshed?: GuardIndex,
 ): string[] {
   try {
-    const index = refreshGuards(sofarDir)
+    const index = refreshed ?? refreshGuards(sofarDir)
     const memories = memorySurfacingEnabled() ? index.memories : []
     if ((index.scoped.length === 0 && memories.length === 0) || subjects.length === 0) return []
     const retire = retireEnabled()
@@ -2347,6 +2361,35 @@ function scopeNotice(
     const over = overflowLine(ordered.slice(kept))
     addTold(sofarDir, session, tell)
     return over === null ? rendered.slice(0, kept) : [...rendered.slice(0, kept), over]
+  } catch {
+    return []
+  }
+}
+
+/**
+ * The tripwire (r4-fixes A7): one line per rule whose rejected or retired
+ * tokens this call's edits added, inside the rule's scope, each (rule, token)
+ * told once a session. Warn only; silent on any failure.
+ */
+function tripwireNotice(sofarDir: string, rootDir: string, slug: string, session: string, hook: Obj, index: GuardIndex): string[] {
+  try {
+    const mode = tripwireMode()
+    if (mode === 'off') return []
+    const edits = editTexts(hook)
+    if (edits.length === 0) return []
+    const cwd = strField(hook, 'cwd') ?? rootDir
+    const rel = (path: string): string | null => {
+      const r = relative(rootDir, resolve(cwd, path)).split(sep).join('/')
+      return r.length === 0 || r.startsWith('..') || isAbsolute(r) || r === '.sofar' || r.startsWith('.sofar/') ? null : r
+    }
+    const hits = tripwireHits(index.scoped, edits, rel, readTold(sofarDir, session), mode).slice(0, TRIPWIRE_LINES_MAX)
+    if (hits.length === 0) return []
+    addTold(
+      sofarDir,
+      session,
+      hits.flatMap((h) => h.tokens.map((t) => toldKey(h.decision.id, tripwireSubject(t)))),
+    )
+    return hits.map((h) => tripwireLine(h, slug))
   } catch {
     return []
   }

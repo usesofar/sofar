@@ -93,8 +93,12 @@ export function postToolProvesSuccess(host: HookHost): boolean {
  */
 export const CURSOR_CONTEXT_MAX = 10_000
 
-/** Cursor's hook tool names → the Claude Code names the handlers classify. */
-const CURSOR_TOOL_NAMES: Readonly<Record<string, string>> = { Shell: 'Bash' }
+/**
+ * Cursor's hook tool names → the Claude Code names the handlers classify.
+ * `StrReplace` is Cursor's edit (r4-fixes A7: its postToolUse is the
+ * tripwire's carrier; afterFileEdit fires headless but injects nothing, R18).
+ */
+const CURSOR_TOOL_NAMES: Readonly<Record<string, string>> = { Shell: 'Bash', StrReplace: 'Edit' }
 
 function isObj(v: unknown): v is Obj {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -125,6 +129,10 @@ export function fromCursor(hook: Obj): Obj {
   if (typeof hook.tool_name === 'string') {
     const mapped = CURSOR_TOOL_NAMES[hook.tool_name]
     if (mapped !== undefined) out.tool_name = mapped
+  }
+  // Cursor's edit tools name the file `path`; the handlers read `file_path`.
+  if (isObj(hook.tool_input) && hook.tool_input.file_path === undefined && typeof hook.tool_input.path === 'string') {
+    out.tool_input = { ...hook.tool_input, file_path: hook.tool_input.path }
   }
   if (typeof hook.error_message === 'string' && hook.error === undefined) out.error = hook.error_message
   if (typeof hook.tool_output === 'string' && hook.tool_response === undefined) {

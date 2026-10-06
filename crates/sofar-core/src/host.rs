@@ -54,8 +54,20 @@ pub fn from_cursor(hook: &Object) -> Object {
     {
         out.insert("session_id", Json::Str(id.to_owned()));
     }
-    if hook.get("tool_name").and_then(Json::as_str) == Some("Shell") {
-        out.insert("tool_name", Json::Str("Bash".to_owned()));
+    match hook.get("tool_name").and_then(Json::as_str) {
+        Some("Shell") => out.insert("tool_name", Json::Str("Bash".to_owned())),
+        // Cursor's edit: the tripwire's carrier (r4-fixes A7, R18).
+        Some("StrReplace") => out.insert("tool_name", Json::Str("Edit".to_owned())),
+        _ => {}
+    }
+    // Cursor's edit tools name the file `path`; the handlers read `file_path`.
+    if let Some(input) = hook.get("tool_input").and_then(Json::as_obj)
+        && input.get("file_path").is_none()
+        && let Some(path) = input.get("path").and_then(Json::as_str)
+    {
+        let mut aliased = input.clone();
+        aliased.insert("file_path", Json::Str(path.to_owned()));
+        out.insert("tool_input", Json::Obj(aliased));
     }
     if let Some(message) = hook.get("error_message").and_then(Json::as_str)
         && hook.get("error").is_none()
