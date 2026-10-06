@@ -10,6 +10,8 @@ import {
   type ReachResult,
 } from '../core/index-reach'
 import { reachDecisionHandle } from '../core/handle'
+import { retireEnabled, tombstones } from '../core/retire'
+import { createToolContext } from '../mcp/context'
 import { clip } from '../projections/templates/shared'
 import { fail, ok, type CmdResult } from './shared'
 import {
@@ -51,6 +53,46 @@ import {
 
 /** Prose budget for a label line — fixed, so plain output never depends on $COLUMNS. */
 const PROSE = 96
+
+/** A label a renderer prints whole: a retired decision's tombstone (r4-fixes A5), whose history command must not be cut. */
+export const isTombstone = (x: object): boolean => (x as { retired?: unknown }).retired === true
+
+/**
+ * Current only (r4-fixes A5): every decision row whose decision is retired in
+ * its own record carries its tombstone (core/retire.ts) as its prose, never
+ * the retired words; the row, its edge and its event citation are unchanged.
+ * Each record a decision row names is folded once — `sofar find` is pulled,
+ * never on a hook's path. A record that will not fold keeps its labels.
+ * SOFAR_RETIRE=off leaves every label as the index holds it.
+ */
+export function currentOnlyResult(rootDir: string, result: ReachResult): ReachResult {
+  if (!retireEnabled()) return result
+  const slugs = new Set<string>()
+  for (const group of result.groups) for (const hit of group.hits) if (hit.kind === 'decision') slugs.add(hit.initiative)
+  for (const match of result.seed.matches ?? []) if (match.kind === 'decision') slugs.add(match.initiative)
+  if (slugs.size === 0) return result
+  const lines = new Map<string, string>()
+  const ctx = createToolContext(rootDir)
+  for (const slug of [...slugs].sort()) {
+    try {
+      const state = ctx.foldState(slug)
+      for (const [n, line] of tombstones(state, { initiative: slug })) lines.set(state.decisions[n - 1]!.id, line)
+    } catch {
+      // a record that will not fold keeps its labels
+    }
+  }
+  if (lines.size === 0) return result
+  const eventOf = (id: string): string => (id.startsWith('decision:') ? id.slice('decision:'.length) : id)
+  const relabel = <T extends { kind: string; id: string; label: string }>(x: T): T => {
+    const line = x.kind === 'decision' ? lines.get(eventOf(x.id)) : undefined
+    return line === undefined ? x : { ...x, label: line, retired: true }
+  }
+  return {
+    ...result,
+    groups: result.groups.map((group) => ({ ...group, hits: group.hits.map(relabel) })),
+    seed: result.seed.matches === undefined ? result.seed : { ...result.seed, matches: result.seed.matches.map(relabel) },
+  }
+}
 
 export interface FindOptions {
   /** Hop budget (default REACH_DEFAULT_HOPS, capped at REACH_MAX_HOPS). */
@@ -224,7 +266,7 @@ function blocksOf(rootDir: string, result: ReachResult): Block[] {
     entries: group.hits.map((hit) => {
       const detail: string[] = []
       if (hit.kind === 'decision' || hit.kind === 'note' || hit.kind === 'task' || hit.kind === 'memory') {
-        detail.push(clip(hit.label, PROSE))
+        detail.push(isTombstone(hit) ? hit.label : clip(hit.label, PROSE))
       }
       // An initiative was not traversed to — it is reported because a member
       // was, so it cites holding that member rather than an edge of its own.
@@ -258,7 +300,7 @@ function matchedBlock(matches: readonly LexicalSeedMatch[], omitted: number): Bl
           ? `${reachDecisionHandle(match.initiative, match.ordinal, match.id)}  ${day(match.ts)}`
           : `${match.initiative}  ${day(match.ts)}`,
       detail: [
-        clip(match.label, PROSE),
+        isTombstone(match) ? match.label : clip(match.label, PROSE),
         `matched ${match.terms.join(', ')} · event ${match.event_id}`,
       ],
     })),
@@ -295,10 +337,10 @@ export function runFind(
     return fail(`sofar find: --hops must be a whole number from 1 to ${REACH_MAX_HOPS}`)
   }
 
-  const result = findFrom(join(rootDir, '.sofar'), query, {
+  const result = currentOnlyResult(rootDir, findFrom(join(rootDir, '.sofar'), query, {
     hops: options.hops ?? REACH_DEFAULT_HOPS,
     ...(options.initiative !== undefined ? { initiative: options.initiative } : {}),
-  })
+  }))
   return ok(caps.color ? renderStyled(rootDir, result, caps) : renderPlain(rootDir, result))
 }
 

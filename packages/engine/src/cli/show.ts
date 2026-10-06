@@ -1,5 +1,6 @@
 import { resolveHandle } from '../core/handle'
 import type { InitiativeState } from '../core/fold'
+import { tombstones } from '../core/retire'
 import { createToolContext, ToolError } from '../mcp/context'
 import { decisionEntry, memoryEntry } from '../projections/templates/shards'
 import { errMessage, fail, ok, type CmdResult } from './shared'
@@ -13,8 +14,13 @@ import { errMessage, fail, ok, type CmdResult } from './shared'
  * and paid for 117k chars to read 1k (R3-FIX-SURVEY part A, section 0), and 32 greps
  * of events.jsonl hunted decision ids. This prints what the fold holds for the
  * handles asked, and nothing else.
+ *
+ * Current only (r4-fixes A5): a retired decision prints as one line naming
+ * what replaced it (core/retire.ts tombstones), never its words; `--history`
+ * prints its entry whole, as the shard holds it. SOFAR_RETIRE=off prints
+ * every entry whole, as before.
  */
-export function runShow(rootDir: string, ids: readonly string[], options: { initiative?: string } = {}): CmdResult {
+export function runShow(rootDir: string, ids: readonly string[], options: { initiative?: string; history?: boolean } = {}): CmdResult {
   const ctx = createToolContext(rootDir)
   let slug: string
   let state: InitiativeState
@@ -26,9 +32,10 @@ export function runShow(rootDir: string, ids: readonly string[], options: { init
   }
   const out: string[] = []
   const missing: string[] = []
+  const stones = options.history === true ? new Map<number, string>() : tombstones(state, options.initiative !== undefined ? { initiative: slug } : {})
   for (const raw of ids) {
     const id = raw.trim()
-    const text = showOne(state, id)
+    const text = showOne(state, id, stones)
     if (text === null) missing.push(id)
     else out.push(text)
   }
@@ -37,12 +44,14 @@ export function runShow(rootDir: string, ids: readonly string[], options: { init
   return { exitCode: 1, stdout: body, stderr: `sofar show: ${slug} has no ${missing.join(', ')} — handles look like D12, M3, brief or brief¶4\n` }
 }
 
-function showOne(state: InitiativeState, id: string): string | null {
+function showOne(state: InitiativeState, id: string, stones: ReadonlyMap<number, string>): string | null {
   if (/^D[1-9]/i.test(id)) {
     const which = resolveHandle(state.decisions, id)
     if (which === null || !which.ok) return null
-    // The shard's own text (memory-lead D43), so the file and the command agree.
-    return state.decisions[which.ordinal - 1] === undefined ? null : decisionEntry(state, which.ordinal)
+    if (state.decisions[which.ordinal - 1] === undefined) return null
+    // The shard's own text (memory-lead D43), so the file and the command
+    // agree for every decision in force; a retired one is its tombstone.
+    return stones.get(which.ordinal) ?? decisionEntry(state, which.ordinal)
   }
   const memory = /^M([1-9][0-9]*)$/i.exec(id)
   if (memory !== null) {

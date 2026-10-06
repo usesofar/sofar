@@ -7,7 +7,7 @@ import { findWith, REACH_MAX_HOPS, resolveSeed, type ReachHit, type ReachIndex, 
 import { byCodeUnit } from '../core/order'
 import { clip } from '../projections/templates/shared'
 import { createToolContext } from '../mcp/context'
-import { caveatFor, MISS, shortNode, shortPath, taskHandle, TRUNCATED, viaPhrase, type FindOptions } from './find'
+import { caveatFor, currentOnlyResult, isTombstone, MISS, shortNode, shortPath, taskHandle, TRUNCATED, viaPhrase, type FindOptions } from './find'
 import { fail, ok, type CmdResult } from './shared'
 
 /**
@@ -44,6 +44,8 @@ interface Atom {
   relation: string
   event: string
   label: string
+  /** A retired decision's tombstone (r4-fixes A5): printed whole. */
+  whole?: boolean
 }
 
 const ULID = /^[0-9A-HJKMNP-TV-Z]{26}$/
@@ -190,6 +192,7 @@ function gather(rootDir: string, index: ReachIndex, result: ReachResult): Atom[]
         : viaPhrase(hit, shortNode(rootDir, result, hit.via.from)),
     event: hit.via.event_id,
     label: hit.kind === 'decision' || hit.kind === 'note' || hit.kind === 'task' || hit.kind === 'memory' ? hit.label : '',
+    ...(isTombstone(hit) ? { whole: true } : {}),
   })
   // Tiers are kept in order, so a thing an earlier tier rendered is skipped.
   const keep = (of: Atom[]): void => {
@@ -215,6 +218,7 @@ function gather(rootDir: string, index: ReachIndex, result: ReachResult): Atom[]
       relation: `matched ${match.terms.join(', ')}`,
       event: match.event_id,
       label: match.label,
+      ...(isTombstone(match) ? { whole: true } : {}),
     })),
   )
   keep(hits.map((hit) => hitAtom(hit, 4)))
@@ -225,7 +229,7 @@ function gather(rootDir: string, index: ReachIndex, result: ReachResult): Atom[]
 
 function atomLine(atom: Atom, since: number | null): string {
   const mark = since !== null && atom.time > since ? '*' : '-'
-  const label = atom.label === '' ? '' : ` — ${clip(atom.label, LABEL)}`
+  const label = atom.label === '' ? '' : ` — ${atom.whole === true ? atom.label : clip(atom.label, LABEL)}`
   return `${mark} ${atom.handle} · ${atom.relation} · event ${atom.event}${label}`
 }
 
@@ -250,10 +254,12 @@ export function runCompose(rootDir: string, query: string, options: ComposeOptio
     if (last !== null) since = { ms: last.ms, source: `last write-back of ${last.slug}` }
   }
 
-  const { index, result } = findWith(join(rootDir, '.sofar'), query, {
+  const found = findWith(join(rootDir, '.sofar'), query, {
     ...(options.hops !== undefined ? { hops: options.hops } : {}),
     ...(options.initiative !== undefined ? { initiative: options.initiative } : {}),
   })
+  const index = found.index
+  const result = currentOnlyResult(rootDir, found.result)
   const scope = result.hops === 1 ? '1 hop' : `${result.hops} hops`
   if (result.seed.kind === null) {
     return ok(`${[`sofar find --compose — ${query}`, '', ...MISS].join('\n')}\n`)

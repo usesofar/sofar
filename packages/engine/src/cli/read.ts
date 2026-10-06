@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
 import { PROJECTIONS } from '../core/read-rewrite'
+import { tombstones } from '../core/retire'
 import { addTold, readTold } from '../core/told'
+import { createToolContext } from '../mcp/context'
 import { errMessage, type CmdResult } from './shared'
 
 /**
@@ -23,6 +25,11 @@ import { errMessage, type CmdResult } from './shared'
  * Never more than `cat` (r4-fixes U4): files are joined as cat joins them, and
  * a pointer or an "unchanged" line that would be longer than the file itself
  * prints the file instead.
+ *
+ * Current only (r4-fixes A5): a decision shard (decisions/D<n>.md) whose
+ * decision is retired prints its tombstone (core/retire.ts), as `sofar show`
+ * does; `--full`, and SOFAR_RETIRE=off, print it as written. decisions.md
+ * already lists a retired decision as its handle and replacement only.
  */
 
 /** `<root>/.sofar/initiatives/<slug>/<file>` → its parts, or null for any other path. */
@@ -34,6 +41,27 @@ function projectionOf(abs: string): { sofarDir: string; slug: string; file: stri
   const sofarDir = dirname(initiatives)
   if (basename(initiatives) !== 'initiatives' || basename(sofarDir) !== '.sofar') return null
   return { sofarDir, slug: basename(initiativeDir), file }
+}
+
+/** `<root>/.sofar/initiatives/<slug>/decisions/D<n>.md` → its parts (r4-fixes A5), or null for any other path. */
+function decisionShardOf(abs: string): { root: string; slug: string; ordinal: number } | null {
+  const m = /^D([1-9][0-9]*)\.md$/.exec(basename(abs))
+  const shards = dirname(abs)
+  const initiativeDir = dirname(shards)
+  const initiatives = dirname(initiativeDir)
+  const sofarDir = dirname(initiatives)
+  if (m === null || basename(shards) !== 'decisions' || basename(initiatives) !== 'initiatives' || basename(sofarDir) !== '.sofar') return null
+  return { root: dirname(sofarDir), slug: basename(initiativeDir), ordinal: Number(m[1]) }
+}
+
+/** A retired decision's tombstone for its shard, or null to print the shard as written. Any failure prints the file. */
+function shardTombstone(where: { root: string; slug: string; ordinal: number }): string | null {
+  try {
+    const state = createToolContext(where.root).foldState(where.slug)
+    return tombstones(state).get(where.ordinal) ?? null
+  } catch {
+    return null
+  }
 }
 
 /** What `sofar read` prints for one projection's bytes, before told-set elision. Pure, so a replay can call it. */
@@ -57,6 +85,11 @@ export function runRead(cwd: string, paths: readonly string[], options: { sessio
       raw = readFileSync(abs, 'utf8')
     } catch (err) {
       errors.push(`sofar read: ${display}: ${errMessage(err)}`)
+      continue
+    }
+    const shard = options.full === true ? null : decisionShardOf(abs)
+    if (shard !== null) {
+      out.push(shardTombstone(shard) ?? raw.replace(/\n$/, ''))
       continue
     }
     const where = projectionOf(abs)

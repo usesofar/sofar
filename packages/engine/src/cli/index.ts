@@ -428,11 +428,12 @@ program
 
 program
   .command('show <ids...>')
-  .description('print record entries whole by handle: D12, M3, brief, brief¶4 (memory-lead 4.3)')
+  .description('print record entries whole by handle: D12, M3, brief, brief¶4 (memory-lead 4.3); a retired decision is one line naming its replacement (r4-fixes A5)')
   .option('--initiative <slug>', 'record the entries are in (default: the bound one)')
+  .option('--history', 'print a retired decision whole, as its shard holds it')
   .option('--root <dir>', 'repo root (default: the record above the current directory)')
-  .action((ids: string[], opts: { initiative?: string; root?: string }) => {
-    emit(runShow(rootOf(opts), ids, opts.initiative !== undefined ? { initiative: opts.initiative } : {}))
+  .action((ids: string[], opts: { initiative?: string; history?: boolean; root?: string }) => {
+    emit(runShow(rootOf(opts), ids, { ...(opts.initiative !== undefined ? { initiative: opts.initiative } : {}), ...(opts.history === true ? { history: true } : {}) }))
   })
 
 program

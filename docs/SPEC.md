@@ -111,7 +111,8 @@ S30), and their greps returned whole thousand-char entries.
   replaced by D<m>·<sfx> | — retired: <task> resolved]`, then `rule:`,
   `quote:`, `chose:`, `over:`, `because:`, `guard:`, `check:`, `alias:` (its
   aliases) or `supersedes:`, `until:` as present. `sofar show D<n>` prints the
-  same text.
+  same text for a decision in force; for a retired one it prints the
+  tombstone and `sofar show D<n> --history` this text (r4-fixes A5).
 - memory.md: its citation note and `One line per memory; its full text is in
   memory/M<n>.md, or \`sofar show M<n>\`.`, then `- M<n> <date> —
   [(supersedes M<m>) ][native mark]<head of 80>`, or `- M<n> — superseded by
@@ -4778,8 +4779,11 @@ sofar_start_session.`
   view "digest" (DEFAULT) returns the summary-dense orientation projection as
   text (goal, active/next task, next action, phase summary, last-session
   resume, and a handle-first decision index — the compaction-proof orient,
-  ~1k tok); view "full" returns the complete folded
-  InitiativeState (re-injectable in full, architecture Open-Q#5). Resolves
+  ~1k tok); view "full" returns the folded InitiativeState
+  (re-injectable in full, architecture Open-Q#5), current only (r4-fixes A5):
+  each retired decision is `{id, ts, superseded_by | until, retired: <the
+  tombstone line>}` with no chose, over, because, rule or quote; under
+  `SOFAR_RETIRE=off` the fold whole. Resolves
   initiative from bindings.json + current branch when omitted; neither view
   appends. The digest shares renderStatus with the SessionStart block, so it
   carries the same staleness signals (staleness-detection 2.1/2.2/2.4): the
@@ -5394,7 +5398,30 @@ the SessionStart digest (renderStatus) and the relevant-lessons line drop
 retired decisions; the full status and the review packet demand only rules
 in force; decisions.md keeps every decision and marks the retired ones
 (`superseded by D<m>`, `until <task>`, `retired: <task> resolved`,
-`supersedes D<n>`); `sofar find` and the graph are unchanged. SWITCH:
+`supersedes D<n>`); the graph is unchanged. CURRENT-ONLY AGENT VIEWS
+(r4-fixes A5, core/retire.ts `tombstones`): `sofar show`, `sofar read` of a
+decision shard, sofar_get_state view "full" and `sofar find` (plain, styled
+and `--compose`) print a retired decision as one line, never its words:
+`D<n>·<sfx> — retired by D<m>·<sfx>[; in force now: D<k>·<sfx>] (history:
+sofar show D<n>·<sfx> --history[ --initiative <slug>])`, or `D<n>·<sfx> —
+retired: <task> resolved (history: …)` for one an `until` retired; `; in
+force now` names the live end of the replacement chain when it is not the
+direct replacer, and `--initiative` is added where the reader named the
+record (`sofar find` always). Kept whole: a re-log (§Merge-stable handles),
+whose words are the entry in force's, and a decision replaced by one that
+declares a `path:` scope differing from its own (a narrower glob, or an
+exemption such as `!src/legacy/**`): it still governs the paths left
+outside, as a legacy path keeps an older version (R4-RESEARCH section 2.1). The
+shards and decisions.md stay the human record, unchanged; `sofar show
+D<n> --history` prints the entry whole. Why: a marked re-mention of an old
+value still brings it back (arXiv 2609.38866: 36.7% → 25.5% only), and
+stale stored values are used 0.92–1.00 of the time unless the conflict is
+resolved before the reader sees it (arXiv 2609.01852). REPLAY (round 3, the
+sofar arm): of 47 failing version units, 22 were preceded by a read of their
+own lineage's retired words, all 22 through surfaces this does not cover
+(grep, `sed -n`, python over events.jsonl, the Read tool); covered reads
+carried 160 retired chars in 90 sessions against 59,280 uncovered, so on
+round-3 behaviour the measured effect is about 0 points. SWITCH:
 `SOFAR_RETIRE=off` (also `0`, `false`), read at RENDER time only, renders
 every surface as if nothing were retired — round 3's ablation arm (D5); the
 fold never reads it, so folded state and the fold-parity goldens
@@ -6875,10 +6902,15 @@ subdirectory, against 33 of 33 from the root.
   already printed to that session context (the told set holds their hash)
   print `==> <path>: unchanged since you read it this session — … <==`
   instead. `--full`, and any path that is not a projection, prints the file as
-  written; a missing file is named on stderr with exit 1. Never more than
+  written; a missing file is named on stderr with exit 1. A decision shard
+  (`decisions/D<n>.md`) of a retired decision prints its tombstone (r4-fixes
+  A5; the CURRENT-ONLY AGENT VIEWS clause of Decision retirement), unless
+  `--full`. Never more than
   `cat` (r4-fixes U4): files are joined as `cat` joins them, and a pointer or
   `unchanged` line longer than the file prints the file instead.
-- `sofar show <ids…> [--initiative <slug>]` (memory-lead 4.3 part D, D25) —
+- `sofar show <ids…> [--initiative <slug>] [--history]` (memory-lead 4.3 part
+  D, D25; r4-fixes A5) — a retired decision prints as its tombstone unless
+  `--history`;
   print record entries whole by handle, from the fold: `D<n>` (or
   `D<n>·<sfx>`) as its date, replacement or retirement, rule, quote, chose,
   over, because, guard, check, supersedes and until, one field a line; `M<n>`
@@ -9304,7 +9336,8 @@ stay the underlying derivation's, and exit codes are styling-independent.
 - **Index and shards (memory-lead 4.3 part A, D45):** decisions.md lists
   every decision as one line, a replaced one as its handle and successor and a
   retired one as its handle and task; decisions/D<n>.md holds it whole and
-  equals `sofar show D<n>`; memory.md and memory/M<n>.md likewise; the brief
+  equals `sofar show D<n>` while it is in force, and `sofar show D<n>
+  --history` always (r4-fixes A5); memory.md and memory/M<n>.md likewise; the brief
   is in brief.md and not in plan.md; a done phase is one line in plan.md and
   whole in phases/P<k>.md. An append rewrites only shards whose bytes moved.
   The render-parity goldens carry every shard and brief.md, so both engines
@@ -9343,6 +9376,15 @@ stay the underlying derivation's, and exit codes are styling-independent.
   `make`, editors, `cat a | sh`, `python3 - <<EOF` and `sed 's/a/b/w out'`
   mark; `cat … | grep`, `git status`, `git add -A && git commit`, `sofar
   event append`, `sed -n 5,9p` and a plain `cat <<EOF` do not.
+- **Current-only agent views (r4-fixes A5):** with D1 replaced by D2 and
+  D2 by D7, D3 retired by its `until`, and D4 replaced by D5 whose guard
+  exempts `src/legacy/**`: `sofar show D1` prints `D1·<sfx> — retired by
+  D2·<sfx>; in force now: D7·<sfx> (history: sofar show D1·<sfx> --history)`
+  and `--history` the shard; `sofar show D4` prints D4 whole; `sofar read
+  decisions/D1.md` prints the tombstone and `--full` the file; get_state
+  "full" holds no word of D1 or D3; `sofar find` rows for D1 carry the
+  tombstone with `--initiative`; `SOFAR_RETIRE=off` prints every one whole.
+  Tests: test/current-only-views.test.ts.
 - **Binding (r3-fixes 2.10c; r4-fixes A8):** `sofar bind D1 'bun test
   test/store.test.ts'` appends `check_bound` and D1 keeps its handle and
   takes the check (no D2), a session that edits the guarded file is then
