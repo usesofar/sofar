@@ -35,6 +35,7 @@ import { REACH_DEFAULT_HOPS, REACH_MAX_HOPS } from '../core/index-reach'
 import { runRemember } from './remember'
 import { runBind } from './bind'
 import { runSupersedes } from './supersedes'
+import { runMigrated } from './migrated'
 import { runShow } from './show'
 import { runRead } from './read'
 import { runNativeImport } from './native-import'
@@ -415,6 +416,21 @@ program
   .option('--root <dir>', 'repo root (default: the record above the current directory)')
   .action((decision: string, target: string, opts: { initiative?: string; root?: string }) => {
     emit(runSupersedes(rootOf(opts), decision, target, opts.initiative !== undefined ? { initiative: opts.initiative } : {}))
+  })
+
+program
+  .command('migrated <decision>')
+  .description('answer a supersession\'s sweep: the sites its write result or Stop listed were checked (r4-fixes A6)')
+  .option('--note <text>', 'what was checked: migrated, or kept where the new rule allows it')
+  .option('--initiative <slug>', 'record the decision is in (default: the bound one)')
+  .option('--root <dir>', 'repo root (default: the record above the current directory)')
+  .action((decision: string, opts: { note?: string; initiative?: string; root?: string }) => {
+    emit(
+      runMigrated(rootOf(opts), decision, {
+        ...(opts.initiative !== undefined ? { initiative: opts.initiative } : {}),
+        ...(opts.note !== undefined ? { note: opts.note } : {}),
+      }),
+    )
   })
 
 program

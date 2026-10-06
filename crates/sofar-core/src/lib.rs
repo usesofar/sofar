@@ -91,6 +91,7 @@ pub mod status;
 pub mod status_cli;
 pub mod statusline;
 pub mod statusline_facts;
+pub mod sweep;
 pub mod text;
 pub mod told;
 pub mod travel;

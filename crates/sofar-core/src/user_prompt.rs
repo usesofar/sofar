@@ -914,6 +914,13 @@ pub fn handle_stop(root: &Path, input: &str) -> CmdResult {
         let mut held = gate.lines;
         held.extend(merge);
         held.extend(asks);
+        // The supersession sweep (r4-fixes A6) rides a block that exists for
+        // its own reason and never makes one (R14).
+        held.extend(crate::sweep::stop_sweep_lines(
+            root,
+            &state,
+            &session.started,
+        ));
         return CmdResult {
             exit_code: 2,
             stdout: String::new(),
@@ -946,6 +953,11 @@ pub fn handle_stop(root: &Path, input: &str) -> CmdResult {
     ));
     lines.extend(merge);
     lines.extend(asks);
+    lines.extend(crate::sweep::stop_sweep_lines(
+        root,
+        &state,
+        &session.started,
+    ));
     CmdResult {
         exit_code: 2,
         stdout: String::new(),

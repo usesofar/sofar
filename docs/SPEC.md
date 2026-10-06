@@ -237,6 +237,11 @@ decision_linked (decision — `D<n>`, decision_id — its event id,
 supersedes? — `D<m>` it replaces, absent = "replaces nothing",
 supersedes_id? — that decision's event id, required with `supersedes`; both
 ids stamped by `sofar supersedes`; never drift; r3-fixes 2.5, D15) ·
+decision_migrated (decision — `D<n>`, decision_id — its event id, stamped by
+`sofar migrated`, note? — what was checked: a supersession's sweep answered,
+its listed sites migrated or kept where the new rule allows; the fold marks
+the decision `migrated` and no surface sweeps it again; never drift; r4-fixes
+A6) ·
 session_started (tool, model?, rehome? — `true` only: a deliberate re-home
 back into a log that already registered this session, folded silently;
 binding-follows-session D5) · session_ended (summary, next_action) ·
@@ -4621,9 +4626,10 @@ what the decision's own words match. A disagreement is HELD, never refused.
   retires.
 
 ## Supersession sweep and tripwire
-r4-fixes A7 (1.3 #1). A rule's `over` names exactly the option a later nudge
-asks for, and a version it replaced names a value that no longer holds. The
-tripwire is lexical, runs no model, and only ever WARNS.
+r4-fixes A6 and A7 (1.3 #1, #2). A record can be current while the code still
+says what a replaced version said, and every read of such a file re-mentions
+it; a rule's `over` names exactly the option a later nudge asks for. Both
+surfaces are lexical, run no model, and only ever WARN.
 
 - TOKENS (both engines, core/distinctive.ts): a token is a run of
   `[A-Za-z0-9_]` in which a `.` or `-` between two such characters stays
@@ -4662,6 +4668,29 @@ tripwire is lexical, runs no model, and only ever WARNS.
   then ` Its standing rule: "<rule>"[ — <quote clause>]. If the work must
   change it, file a rule that supersedes <handle>.` `SOFAR_TRIPWIRE=off`
   silences it; `rejected` or `retired` keeps one set.
+- SWEEP (write results of sofar_log_decision, sofar_end_session, `sofar
+  event append`, `sofar supersedes`; and Stop, both engines): for a
+  supersession that took (the target's `superseded_by` is this decision),
+  Δold and Δnew are the distinctive tokens of each version's rule then chose
+  that the other version never writes, at most 12 a side. One `git grep -n
+  -I -i -w -F -z --untracked` over the tree, `.sofar` excluded, scoped to the
+  path guards either version declares (exemptions honoured; none = the
+  tree). Every token must be in at most DF_MAX files of the scope; a SITE is
+  a line holding a shaped Δold token; the new version is ABSENT when Δnew
+  has tokens and none appears in scope. Lines: `sofar: <new> replaced <old>,
+  and <n> line(s) in <f> file(s) it governs still carry words only <old>
+  used — check each; keep a line only where <new> still allows it:`, up to
+  5 sites `  <path>:<line>: <text, one line, 100>`, `  …and <k> more
+  line(s).`; `sofar: none of <new>'s own words (<up to 4>) appear in the
+  files it governs — check that it is implemented.`; then `sofar: once
+  checked, \`sofar migrated <new>\` records it.` Never the replaced rule's
+  words. In a write result, the key `sweep`. At Stop, only the supersessions
+  logged since the session started and not answered, at most 3, and only
+  appended to a block that exists for its own reason (it never makes one;
+  holding Stop on an open migration awaits ruling R14). `SOFAR_SWEEP=off`.
+- ANSWER: `sofar migrated D<n> [--note <text>]` appends `decision_migrated`
+  with the decision's id stamped; refused for a decision that replaced
+  nothing; the fold marks it `migrated` and no surface sweeps it again.
 
 ## Merge-stable handles
 r4-fixes U5, the 0.34.1 render fix (the event-level fix is A8). Round 4 found

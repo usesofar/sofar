@@ -78,6 +78,14 @@ pub struct DecisionLoggedPayload {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub until: ::std::option::Option<::std::string::String>,
 }
+#[doc = "A supersession's sweep, answered (r4-fixes A6): `sofar migrated D<n>`. The sweep lists the lines in a replaced rule's scope that still carry words only the old version used, and says when the new version's words appear nowhere it governs; this says the planting session checked them — migrated each site, or kept it where the new rule allows. The handle is as the writer read it; the id, stamped by the writer, decides. The fold marks the decision `migrated`, and no surface sweeps it again. `note` is what was checked."]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
+pub struct DecisionMigratedPayload {
+    pub decision: ::std::string::String,
+    pub decision_id: ::std::string::String,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub note: ::std::option::Option<::std::string::String>,
+}
 #[doc = "Mechanical outcome fields (self-improve D2): OPTIONAL, additive, and the ONLY outcome facts the durable record carries. `ok` is what the host said about the call — PostToolUse fires only on success, PostToolUseFailure only on failure — and `exit` is the process status when the host supplies one as a number. Absent means UNKNOWN (an engine or host that predates capture), never success. Everything richer — error text, output, timing — is a diagnostics row (src/diagnostics.ts), never a payload field."]
 #[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug, PartialEq)]
 pub struct FileTouchedPayload {
@@ -288,6 +296,7 @@ pub struct KnownEventPayloads {
     pub correction: CorrectionPayload,
     pub decision_linked: DecisionLinkedPayload,
     pub decision_logged: DecisionLoggedPayload,
+    pub decision_migrated: DecisionMigratedPayload,
     pub file_touched: FileTouchedPayload,
     pub handoff: HandoffPayload,
     pub initiative_created: InitiativeCreatedPayload,

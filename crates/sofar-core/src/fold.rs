@@ -122,6 +122,10 @@ pub struct DecisionState {
     /// the stamped ids in this fold. Cleared by a `decision_linked`. A held
     /// link (2.6, D18) also carries `held`, the target it named.
     pub link_pending: Option<LinkPending>,
+    /// Set by a `decision_migrated` (r4-fixes A6): the planting session
+    /// checked the sweep's sites, so no surface sweeps it again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub migrated: bool,
 }
 
 /// `DecisionState.link_pending`.
@@ -1072,6 +1076,7 @@ fn apply_event(
                 check: p.get("check").and_then(Json::as_obj).map(decision_check),
                 superseded_by: None,
                 link_pending: None,
+                migrated: false,
             });
             // Supersession (r1-fixes 3.2, D25): resolve against the decisions
             // already folded — the log alone, no clock, no env. Inert when it
@@ -1148,6 +1153,18 @@ fn apply_event(
                 _ => warnings.push(format!(
                     "line {line_no}: decision_linked {handle} → {} retires nothing (not an earlier decision, or a rule named by a plain one)",
                     opt_str(p, "supersedes").unwrap_or_else(|| "?".to_owned())
+                )),
+            }
+        }
+        "decision_migrated" => {
+            // r4-fixes A6: the planting session checked the sweep's sites. The
+            // id decides; the handle is only what the writer read.
+            let handle = req_str(p, "decision");
+            let id = req_str(p, "decision_id");
+            match state.decisions.iter_mut().find(|d| d.id == id) {
+                Some(d) => d.migrated = true,
+                None => warnings.push(format!(
+                    "line {line_no}: decision_migrated names {handle} ({id}), which this record never folded — skipped"
                 )),
             }
         }
@@ -1918,6 +1935,8 @@ fn record_freshness(
         // (2.5): bookkeeping on a decision already counted.
         | "brief_appended"
         | "decision_linked"
+        // A sweep answered (r4-fixes A6), for the same reason.
+        | "decision_migrated"
         | "suggestion_proposed"
         | "suggestion_approved"
         | "suggestion_rejected"
@@ -2193,6 +2212,9 @@ impl DecisionState {
                 put_count(&mut l, "held", held);
             }
             o.insert("link_pending", Json::Obj(l));
+        }
+        if self.migrated {
+            o.insert("migrated", Json::Bool(true));
         }
         Json::Obj(o)
     }
@@ -2757,6 +2779,7 @@ impl DecisionState {
                 }),
                 Some(_) => return None,
             },
+            migrated: o.get("migrated") == Some(&Json::Bool(true)),
         })
     }
 }

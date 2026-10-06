@@ -75,6 +75,7 @@ import {
 import { rankByRelevance, refreshRelevance, relevance, type RelevanceRow } from '../core/index-relevance'
 import { addTold, clearTold, readTold, toldKey } from '../core/told'
 import { editTexts, TRIPWIRE_LINES_MAX, tripwireHits, tripwireLine, tripwireMode, tripwireSubject } from '../core/tripwire'
+import { stopSweepLines, writeSweep } from '../core/sweep'
 import { resolvePeers, type Peer } from '../core/peers'
 import { NUDGE_ENV, nudgeLine, readNudge } from '../driver/nudge'
 import { nextTask } from '../core/drive-queue'
@@ -1382,9 +1383,13 @@ export function handleStop(
         // fall through to the block below
       }
     }
+    // The supersession sweep (r4-fixes A6) rides a block that exists for
+    // its own reason and never makes one (R14): asked only then, since it
+    // costs a git grep.
+    const sweep = (): string[] => stopSweepLines(rootDir, state, session.started)
     if (!owes) {
       const held = [...merge, ...links]
-      if (gate?.blocks === true || held.length > 0) return { exitCode: 2, stdout: '', stderr: [...(gate?.lines ?? []), ...held].join('\n') }
+      if (gate?.blocks === true || held.length > 0) return { exitCode: 2, stdout: '', stderr: [...(gate?.lines ?? []), ...held, ...sweep()].join('\n') }
       // A line the gate does not hold for (an unverifiable ask, U1b) holds
       // nothing on its own: it reaches the operator, and rides any block.
       return gate !== null && gate.lines.length > 0 ? { exitCode: 0, stdout: JSON.stringify({ systemMessage: gate.lines.join('\n') }), stderr: '' } : { ...OK }
@@ -1412,7 +1417,7 @@ export function handleStop(
     return {
       exitCode: 2,
       stdout: '',
-      stderr: [host?.tool === 'codex' ? codexStopMessage(slug, sessionId) : STOP_BLOCK_MESSAGE, ...crossings, ...checks, ...merge, ...links].join('\n'),
+      stderr: [host?.tool === 'codex' ? codexStopMessage(slug, sessionId) : STOP_BLOCK_MESSAGE, ...crossings, ...checks, ...merge, ...links, ...sweep()].join('\n'),
     }
   } catch {
     return { ...OK }
@@ -3180,11 +3185,16 @@ export function runAppend(rootDir: string, args: AppendArgs): HookResult {
           })()
         : null
     // What a taken link retired (2.6, D18), or that it retired nothing.
+    let swept: string[] = []
     const echo =
       args.type === 'decision_logged' && event.payload.supersedes !== undefined
         ? (() => {
             const after = ctx.foldState(slug)
-            return supersessionEcho(after, after.decisions.findIndex((d) => d.id === event.id) + 1)
+            const ordinal = after.decisions.findIndex((d) => d.id === event.id) + 1
+            const said = supersessionEcho(after, ordinal)
+            // The supersession sweep (r4-fixes A6), in the turn that replaced it.
+            if (said.retires !== undefined) swept = writeSweep(rootDir, after, [ordinal])
+            return said
           })()
         : {}
     const fidelityLine = fidelity === null ? null : ruleFidelityWarning(suffixedHandle(fidelity, event.id), payload.rule as string, payload.quote as string)
@@ -3197,7 +3207,8 @@ export function runAppend(rootDir: string, args: AppendArgs): HookResult {
     ]
     const warnings = lagWarnings(ctx, slug, args.type, extra)
     const retires = echo.retires !== undefined ? { retires: echo.retires } : {}
-    return { exitCode: 0, stdout: `${JSON.stringify({ ok: true, event_id: event.id, ...named, ...retires, ...warnings })}\n`, stderr: '' }
+    const sweep = swept.length > 0 ? { sweep: swept } : {}
+    return { exitCode: 0, stdout: `${JSON.stringify({ ok: true, event_id: event.id, ...named, ...retires, ...sweep, ...warnings })}\n`, stderr: '' }
   } catch (err) {
     const shape =
       err instanceof ToolError

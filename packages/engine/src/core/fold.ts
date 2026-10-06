@@ -46,6 +46,7 @@ import {
   type PhaseStatus,
   type BriefAppendedPayload,
   type DecisionLinkedPayload,
+  type DecisionMigratedPayload,
   type PhaseAddedPayload,
   type PhaseStatusChangedPayload,
   type PlanUpdatedPayload,
@@ -189,6 +190,11 @@ export interface DecisionState {
    * candidates are then the decisions offered instead.
    */
   link_pending?: { session: string; candidates: number[]; held?: number }
+  /**
+   * Set by a decision_migrated (r4-fixes A6): the session that planted this
+   * supersession checked the sweep's sites, so no surface sweeps it again.
+   */
+  migrated?: true
 }
 
 /** One performed review (commit-attribution 4.4). */
@@ -1226,6 +1232,10 @@ function recordFreshness(state: InitiativeState, event: EventEnvelope): void {
     case 'review_recorded':
       mutation(() => (counts.reviews += 1))
       break
+    case 'decision_migrated':
+      // A sweep answered (r4-fixes A6) is EXCLUDED from drift, deliberately,
+      // for the reason a link answered is: bookkeeping on a decision already
+      // counted, usually given at the write-back or at Stop after it.
     case 'decision_linked':
       // Links answered after the fact are EXCLUDED from drift, deliberately
       // (commit-attribution D18 requires the class decided here). The
@@ -1818,6 +1828,18 @@ function applyEvent(
       }
       target.superseded_by = at + 1
       decision.supersedes = `D${t + 1}`
+      break
+    }
+    case 'decision_migrated': {
+      // r4-fixes A6: the planting session checked the sweep's sites. The id
+      // decides; the handle is only what the writer read.
+      const p = event.payload as unknown as DecisionMigratedPayload
+      const decision = state.decisions.find((d) => d.id === p.decision_id)
+      if (decision === undefined) {
+        warnings.push(`line ${lineNo}: decision_migrated names ${p.decision} (${p.decision_id}), which this record never folded — skipped`)
+        break
+      }
+      decision.migrated = true
       break
     }
     case 'memory_promoted': {

@@ -21,6 +21,7 @@ import { planPhaseAdd, resolvePhaseOrThrow } from './update-phase'
 import { briefEntryText, uncapturedWarning } from '../core/prompt-buffer'
 import { bareSupersedes, suffixedHandle } from '../core/handle'
 import { pendingLinkLine, supersessionEcho, withoutNone } from '../core/link-candidates'
+import { writeSweep } from '../core/sweep'
 import { declareTaskWaits, heldTasks, planTaskChange } from './update-task'
 import { citeNudges, homeViewOf } from './waits-on'
 
@@ -77,6 +78,8 @@ export interface EndSessionResult extends ToolOkResult {
   decisions?: string[]
   /** What each batched decision's `supersedes` retired (r3-fixes 2.6, D18): `D<n> retires D<m> "<rule or chose>"`. */
   retires?: string[]
+  /** The supersession sweep for the links this write-back took (r4-fixes A6). */
+  sweep?: string[]
   /** Handles the batched `memories` took, in order (`<slug> M<n>`). */
   memories?: string[]
   /**
@@ -691,17 +694,24 @@ function endSessionFiled(
   }
   // What each taken link retired (2.6, D18), or that it retired nothing.
   const retires: string[] = []
+  const took: number[] = []
   for (const id of linked) {
     const ordinal = state.decisions.findIndex((d) => d.id === id) + 1
     const echo = supersessionEcho(state, ordinal)
-    if (echo.retires !== undefined) retires.push(`${suffixedHandle(ordinal, id)} retires ${echo.retires}`)
+    if (echo.retires !== undefined) {
+      retires.push(`${suffixedHandle(ordinal, id)} retires ${echo.retires}`)
+      took.push(ordinal)
+    }
     if (echo.warning !== undefined) batch.warnings.push(echo.warning)
   }
+  // The supersession sweep (r4-fixes A6), for each link this write-back took.
+  const sweep = writeSweep(ctx.rootDir, state, took)
   const applied = {
     ...(batch.notFiled.length > 0 ? { not_filed: batch.notFiled } : {}),
     ...(args.tasks !== undefined ? { tasks_applied: batch.filed.tasks.length } : {}),
     ...(batch.decisions.length > 0 ? { decisions: batch.decisions } : {}),
     ...(retires.length > 0 ? { retires } : {}),
+    ...(sweep.length > 0 ? { sweep } : {}),
     ...(batch.memories.length > 0 ? { memories: batch.memories } : {}),
     ...(batch.warnings.length > 0 ? { warnings: batch.warnings } : {}),
   }

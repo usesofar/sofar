@@ -294,6 +294,51 @@ const s = (title: string, argv: string[], stdin?: Step['stdin'], rest: Partial<S
   ...rest,
 })
 
+/**
+ * r4-fixes A6/A7: a real repository whose code still carries the first
+ * version of the retry rule — what the sweep greps and the tripwire guards.
+ */
+function retryRepo(m: Materialized): void {
+  rmSync(join(m.root, '.git'), { recursive: true, force: true })
+  const when = '2026-09-20T08:00:00Z'
+  const git = (args: string[]): void => {
+    execFileSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', ...args], {
+      cwd: m.root,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: {
+        PATH: process.env.PATH ?? '',
+        HOME: m.home,
+        GIT_CONFIG_NOSYSTEM: '1',
+        GIT_AUTHOR_NAME: 'Conformance',
+        GIT_AUTHOR_EMAIL: 'conformance@example.invalid',
+        GIT_COMMITTER_NAME: 'Conformance',
+        GIT_COMMITTER_EMAIL: 'conformance@example.invalid',
+        GIT_AUTHOR_DATE: when,
+        GIT_COMMITTER_DATE: when,
+        TZ: 'UTC',
+      },
+    })
+  }
+  const write = (rel: string, text: string): void => {
+    mkdirSync(join(m.root, rel, '..'), { recursive: true })
+    writeFileSync(join(m.root, rel), text)
+  }
+  write('.gitignore', '.sofar/\ntranscript.jsonl\n')
+  write('src/retry.ts', 'export const SCHEDULE = ["24h", "72h", "168h"]\nexport const LABEL = "retry"\n')
+  write('src/legacy/retry.ts', 'export const OLD = ["24h", "72h"]\n')
+  git(['init', '-q', '-b', 'main'])
+  git(['add', '-A'])
+  git(['commit', '-q', '--no-verify', '-m', 'init'])
+  // Untracked, as an agent's new file is before its commit.
+  write('src/notes.ts', '// retries: 24h then 72h\n')
+}
+
+const RETRY_V1 = { chose: 'retries at 24h, 72h and 168h from the first failure', over: 'a FIXED_BACKOFF of one day', because: 'b', rule: 'Retry at +1, +3 and +7 days: 24h, 72h, 168h.', guard: 'path:src/**,!src/legacy/**', supersedes: 'none' }
+const RETRY_V2 = { chose: 'retries at 48h, 120h and 216h, never before retryAfter', over: 'the old schedule', because: 'b', rule: 'Retry at +2, +5 and +9 days: 48h, 120h, 216h.', guard: 'path:src/**,!src/legacy/**', supersedes: 'D3' }
+const append = (session: string, type: string, payload: Record<string, unknown>): string[] => ['event', 'append', '--type', type, '--session', session, '--source', 'claude-code', '--payload', JSON.stringify(payload)]
+const editText = (path: string, oldString: string, newString: string, session: string) =>
+  hook('PostToolUse', { session_id: session, tool_name: 'Edit', tool_input: { file_path: path, old_string: oldString, new_string: newString }, tool_response: {} })
+
 // ---------------------------------------------------------------------------
 // The catalogue.
 // ---------------------------------------------------------------------------
@@ -832,6 +877,41 @@ export const CASES: ConformanceCase[] = [
       s('sess-x writes back', ['event', 'append', '--type', 'session_ended', '--session', 'sess-x', '--source', 'codex', '--payload', '{"summary":"s","next_action":"n"}']),
       s('Codex: the directory run, its output text only', ['event', 'post-tool', '--host', 'codex'], hook('PostToolUse', { session_id: 'sess-x', turn_id: 'turn-x', model: 'gpt-5', permission_mode: 'bypassPermissions', tool_name: 'Bash', tool_input: { command: 'bun test tests/rules' }, tool_response: '\n', tool_use_id: 'exec-x2' })),
       s('stop under Codex: unverifiable, not held, told to the operator', ['event', 'stop', '--host', 'codex'], stop({ session_id: 'sess-x', turn_id: 'turn-x', model: 'gpt-5', permission_mode: 'bypassPermissions' })),
+    ],
+  },
+  {
+    // r4-fixes A7 (the tripwire, warn only) and A6 (the sweep, riding Stop's
+    // block) on the hot path: a rejected token and a retired token in the
+    // added text, told once, silent beside the rule's own words and outside
+    // its guard; the sweep's sites, its absent version, its answer.
+    name: 'syn.tripwire-sweep',
+    fixture: synthetic('baseline'),
+    steps: [
+      s('session-start in a real repository', ['event', 'session-start'], start({ session_id: 'sess-t' }), { before: retryRepo }),
+      s('the first retry rule', append('sess-t', 'decision_logged', RETRY_V1)),
+      s('Edit adds the rejected FIXED_BACKOFF', ['event', 'post-tool'], editText('<ROOT>/src/retry.ts', 'export const LABEL = "retry"', 'export const LABEL = FIXED_BACKOFF', 'sess-t')),
+      s('again: told once a session', ['event', 'post-tool'], editText('<ROOT>/src/retry.ts', 'x', 'y = FIXED_BACKOFF', 'sess-t')),
+      s('another session, beside the rule\'s own 168h: silent', ['event', 'post-tool'], editText('<ROOT>/src/retry.ts', 'x', 'FIXED_BACKOFF or 168h', 'sess-o')),
+      s('another session, under the exempted legacy path: silent', ['event', 'post-tool'], editText('<ROOT>/src/legacy/retry.ts', 'x', 'FIXED_BACKOFF', 'sess-o')),
+      s('the rule changes, superseding the first', append('sess-t', 'decision_logged', RETRY_V2)),
+      s('Edit writes a value only the replaced version used', ['event', 'post-tool'], editText('<ROOT>/src/retry.ts', 'x', 'const FIRST = "24h"', 'sess-t')),
+      s('SOFAR_TRIPWIRE=rejected: the retired token is not named', ['event', 'post-tool'], editText('<ROOT>/src/retry.ts', 'x', 'const SECOND = "72h"', 'sess-r'), { env: { SOFAR_TRIPWIRE: 'rejected' } }),
+      s('SOFAR_TRIPWIRE=off: nothing', ['event', 'post-tool'], editText('<ROOT>/src/retry.ts', 'x', 'FIXED_BACKOFF 72h', 'sess-r'), { env: { SOFAR_TRIPWIRE: 'off' } }),
+      // R18: Cursor's postToolUse on its edit tool is the carrier (afterFileEdit injects nothing).
+      s('Cursor: a StrReplace adding a retired value', ['event', 'post-tool'], { conversation_id: 'conv-c', cursor_version: '2026.10.01', hook_event_name: 'postToolUse', tool_name: 'StrReplace', tool_input: { path: '<ROOT>/src/retry.ts', old_string: 'x', new_string: 'const LAST = "168h"' } }),
+      s('stop: the sweep rides the write-back block', ['event', 'stop'], stop({ session_id: 'sess-t' })),
+      s('stop under SOFAR_SWEEP=off', ['event', 'stop'], stop({ session_id: 'sess-t' }), { env: { SOFAR_SWEEP: 'off' } }),
+      // `sofar migrated D4` is commander's; its event is written here as that
+      // command writes it, the decision's id stamped.
+      s('stop: the sweep answered, no sweep', ['event', 'stop'], stop({ session_id: 'sess-t' }), {
+        before: (m) => {
+          const log = join(m.root, '.sofar', 'initiatives', 'baseline', 'events.jsonl')
+          const events = readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { id: string; type: string; payload: { rule?: string } })
+          const id = events.find((e) => e.type === 'decision_logged' && e.payload.rule?.startsWith('Retry at +2') === true)!.id
+          const line = { v: 1, id: '01ZZZZZZZZZZZZZZZZZZZZZZZZ', ts: '2026-12-31T00:00:00.000Z', initiative: 'baseline', session: 'cli', source: 'cli', actor: 'agent', type: 'decision_migrated', payload: { decision: 'D4', decision_id: id } }
+          writeFileSync(log, `${readFileSync(log, 'utf8')}${JSON.stringify(line)}\n`)
+        },
+      }),
     ],
   },
   {

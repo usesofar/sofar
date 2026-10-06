@@ -399,6 +399,12 @@ export type UpdateTaskResult = WarnedOkResult
 export interface LogDecisionResult extends ToolOkResult {
   /** What its `supersedes` retired, with its words (r3-fixes 2.6, D18): `D<n> "<rule or chose>"`. */
   retires?: string
+  /**
+   * The supersession sweep (r4-fixes A6): the lines in the rule's scope that
+   * still carry words only the replaced version used, and the new version's
+   * words when none appears there — each to CHECK, never to migrate blindly.
+   */
+  sweep?: string[]
   warnings?: string[]
 }
 

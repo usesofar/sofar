@@ -35,6 +35,9 @@
         "decision_linked": {
           "$ref": "#/definitions/DecisionLinkedPayload"
         },
+        "decision_migrated": {
+          "$ref": "#/definitions/DecisionMigratedPayload"
+        },
         "session_started": {
           "$ref": "#/definitions/SessionStartedPayload"
         },
@@ -107,6 +110,7 @@
         "task_status_changed",
         "decision_logged",
         "decision_linked",
+        "decision_migrated",
         "session_started",
         "session_ended",
         "session_closed",
@@ -524,6 +528,25 @@
         "decision_id"
       ],
       "description": "A decision's supersession, answered after it was filed (r3-fixes 2.5, D15): `sofar link D<n> <D<m>|none>`. `supersedes` absent means \"checked, it replaces nothing\". The handles are as the writer read them; the ids, stamped by the writer, decide — a merge renumbers handles, never ids. The fold clears the decision's pending link and retires the target under D25's law: a rule is replaced only by a rule, and only an earlier decision can be replaced."
+    },
+    "DecisionMigratedPayload": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "type": "string"
+        },
+        "decision_id": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "decision",
+        "decision_id"
+      ],
+      "description": "A supersession's sweep, answered (r4-fixes A6): `sofar migrated D<n>`. The sweep lists the lines in a replaced rule's scope that still carry words only the old version used, and says when the new version's words appear nowhere it governs; this says the planting session checked them — migrated each site, or kept it where the new rule allows. The handle is as the writer read it; the id, stamped by the writer, decides. The fold marks the decision `migrated`, and no surface sweeps it again. `note` is what was checked."
     },
     "SessionStartedPayload": {
       "type": "object",

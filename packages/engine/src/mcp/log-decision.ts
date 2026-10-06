@@ -3,6 +3,7 @@ import type { LogDecisionArgs, LogDecisionResult } from '@sofar/schema/tool-inpu
 import { resolveJudgeProvider } from '../client/judge'
 import { bareSupersedes, suffixedHandle } from '../core/handle'
 import { pendingLinkLine, supersessionEcho } from '../core/link-candidates'
+import { writeSweep } from '../core/sweep'
 import { decisionJudgeWarnings, type DecisionDraft } from '../core/decision-judge'
 import { testShapedCommand } from '../core/derived'
 import { fileMentions } from '../core/file-mentions'
@@ -174,8 +175,17 @@ function logDecisionLogged(
     ...(nudge !== null ? [nudge] : []),
     ...(args.rule !== undefined ? [ruleFidelityWarning(handle, args.rule, quote)].filter((w): w is string => w !== null) : []),
   ]
+  // The supersession sweep (r4-fixes A6): the lines in its scope that still
+  // carry words only the replaced version used, in the turn that replaced it.
+  const swept = after !== null && echo.retires !== undefined ? writeSweep(ctx.rootDir, after, [ordinal]) : []
   return {
-    result: { ok: true, event_id: event.id, ...(echo.retires !== undefined ? { retires: echo.retires } : {}), ...(warnings.length > 0 ? { warnings } : {}) },
+    result: {
+      ok: true,
+      event_id: event.id,
+      ...(echo.retires !== undefined ? { retires: echo.retires } : {}),
+      ...(swept.length > 0 ? { sweep: swept } : {}),
+      ...(warnings.length > 0 ? { warnings } : {}),
+    },
     before: state,
     draft: {
       ordinal,

@@ -228,6 +228,7 @@ fn cut_decision(
             candidates: l.candidates.clone(),
             held: l.held,
         }),
+        migrated: false,
     }
 }
 

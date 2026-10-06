@@ -177,6 +177,16 @@ export interface PlanUpdatedPayload { plan: PlanStructure }
  */
 export interface DecisionLinkedPayload { decision: string; decision_id: string; supersedes?: string; supersedes_id?: string }
 /**
+ * A supersession's sweep, answered (r4-fixes A6): `sofar migrated D<n>`. The
+ * sweep lists the lines in a replaced rule's scope that still carry words only
+ * the old version used, and says when the new version's words appear nowhere
+ * it governs; this says the planting session checked them — migrated each
+ * site, or kept it where the new rule allows. The handle is as the writer read
+ * it; the id, stamped by the writer, decides. The fold marks the decision
+ * `migrated`, and no surface sweeps it again. `note` is what was checked.
+ */
+export interface DecisionMigratedPayload { decision: string; decision_id: string; note?: string }
+/**
  * Words added to the plan's brief without resending it (r3-fixes 2.9, D6).
  * The L36 fix keeps every session's operator words in the brief, so a
  * plan_updated that restated it grew with the chain: round 3 resent 0.70–0.81M
@@ -738,6 +748,7 @@ export interface KnownEventPayloads {
   task_status_changed: TaskStatusChangedPayload
   decision_logged: DecisionLoggedPayload
   decision_linked: DecisionLinkedPayload
+  decision_migrated: DecisionMigratedPayload
   session_started: SessionStartedPayload
   session_ended: SessionEndedPayload
   session_closed: SessionClosedPayload
@@ -768,7 +779,7 @@ export type KnownEventType = keyof KnownEventPayloads
  * a test pins it to package.json. Part of a fold snapshot's version hash —
  * bump it with any payload-shape change.
  */
-export const SCHEMA_VERSION = '0.14.0'
+export const SCHEMA_VERSION = '0.15.0'
 
 export const EVENT_TYPES = [
   'initiative_created',
@@ -781,6 +792,7 @@ export const EVENT_TYPES = [
   'task_status_changed',
   'decision_logged',
   'decision_linked',
+  'decision_migrated',
   'session_started',
   'session_ended',
   'session_closed',
@@ -1109,6 +1121,11 @@ const validators: Record<KnownEventType, (p: Obj, errors: string[]) => void> = {
     }
     if (p.supersedes !== undefined && !str(p.supersedes_id)) e.push('supersedes_id: required with `supersedes` (that decision\'s event id)')
     if (p.supersedes === undefined && p.supersedes_id !== undefined) e.push('supersedes_id: requires `supersedes`')
+  },
+  decision_migrated(p, e) {
+    if (!(str(p.decision) && DECISION_HANDLE_RE.test(p.decision))) e.push('decision: must be the bare handle `D<n>` of the decision whose sweep was checked')
+    if (!str(p.decision_id)) e.push('decision_id: must be a non-empty string (that decision\'s event id)')
+    if (!optNonEmptyStr(p.note)) e.push('note: must be a non-empty string when present')
   },
   session_started(p, e) {
     if (!str(p.tool)) e.push('tool: must be a non-empty string')
@@ -1488,6 +1505,13 @@ export const EVENT_TYPE_REFERENCE: Record<KnownEventType, EventTypeReference> = 
     summary: 'a decision\'s supersession, answered after it was filed',
     fields: 'decision (D<n>), decision_id (its event id), supersedes? (D<m> it replaces; absent = none), supersedes_id? (that decision\'s event id; required with supersedes)',
     example: { decision: 'D4', decision_id: '01K0000000000000000000000D', supersedes: 'D2', supersedes_id: '01K0000000000000000000000B' },
+  },
+  decision_migrated: {
+    writer: 'command',
+    via: 'sofar migrated D<n>',
+    summary: 'a supersession\'s sweep, checked: each listed site migrated or kept where the new rule allows it',
+    fields: 'decision (D<n>), decision_id (its event id), note? (what was checked)',
+    example: { decision: 'D4', decision_id: '01K0000000000000000000000D', note: 'billing/retry.ts now reads the new schedule' },
   },
   session_started: {
     writer: 'agent',

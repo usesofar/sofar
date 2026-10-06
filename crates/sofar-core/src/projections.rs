@@ -1721,6 +1721,7 @@ mod tests {
             check: None,
             superseded_by: by,
             link_pending: None,
+            migrated: false,
         };
         let decisions = vec![
             d(1, Some("R"), "b", Some(2)),

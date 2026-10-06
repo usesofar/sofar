@@ -1,5 +1,6 @@
 import { handleAt, resolveHandle, supersedesHandle } from '../core/handle'
 import { retiredOrdinals } from '../core/retire'
+import { writeSweep } from '../core/sweep'
 import { createToolContext, ToolError } from '../mcp/context'
 import { errMessage, fail, ok, type CmdResult } from './shared'
 import { renderConfirmation, renderFailure } from './new'
@@ -72,7 +73,10 @@ export function runSupersedes(
       { session: 'cli', source: 'cli', actor: 'agent' },
     )
     const what = replaced.rule ?? replaced.chose
-    return ok(`${renderConfirmation([`${slug} ${H(n)} supersedes ${H(k)} — retired: "${what.length > 80 ? `${what.slice(0, 79)}…` : what}"`], caps)}\n`)
+    // The supersession sweep (r4-fixes A6), now that the link took.
+    const swept = writeSweep(rootDir, ctx.foldState(slug), [n])
+    const sweep = swept.length > 0 ? `${swept.join('\n')}\n` : ''
+    return ok(`${renderConfirmation([`${slug} ${H(n)} supersedes ${H(k)} — retired: "${what.length > 80 ? `${what.slice(0, 79)}…` : what}"`], caps)}\n${sweep}`)
   } catch (err) {
     if (err instanceof ToolError) return say(errMessage(err))
     throw err
