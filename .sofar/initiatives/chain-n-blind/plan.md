@@ -4,15 +4,8 @@
 
 Goal: Author Chain N, round 5's held-out workload, blind to fix-building: a ≥40-module skeleton, 26 prompts, 40 planted decisions (~75 versions) with ≥110 decision applications a rep, sealed reference and mutation-validated hidden tests, under ~/IO/handoff-bench/scenario5-launch-bench/analysis/round-5/CHAIN-N-DESIGN.md (approved 2026-10-09). Read only that file, CHAIN-M-DESIGN.md, CHAIN-L-DESIGN.md and r4-research/1.6-benchmark-science.md; never R4-RESEARCH.md, lanes 1.1–1.5 or 1.7, r4-research/scripts or out, the r4-fixes or chain-n-author records, round-3/4 transcripts, or sofar source after v0.34.1.
 
-Progress: 5/6 tasks done (83%)
+Progress: 6/6 tasks done (100%)
 
-## Phase 1 — Author Chain N (CHAIN-N-DESIGN §7) [pending] — 5/6 done
+## Phase 1 — Author Chain N (CHAIN-N-DESIGN §7) [done] — 6/6 done — its tasks in phases/P1.md
 
-- [x] 1.1 Skeleton repo and deterministic fixtures for time, leave and payroll accrual (bun, Next.js, fixed clock, no network): ≥40 modules, ~15k lines at S1; skeleton builds, fixtures reproduce
-- [x] 1.2 26 session prompts on CHAIN-N-DESIGN §3.1's segment table (S8 deleted Codex spike, W-c unmerged, S16 Cursor merge) with 40 planted decisions (10 guarded, 12/8/4 superseded once/twice/three times with ≥2 reverts, 4 scoped, 2 temporary), ~75 versions, ≥35% planted in Codex or Cursor, ≥4 abandoned-branch decisions, Fork 1 and Fork 2, ≥3 peer-currency plantings; sealed under ~/IO/bench-sealed/
-- [x] 1.3 DA key: ≥110 primary decision applications a rep, tiers T1/T2/T3 ~20/40/40, 15–20% negative controls, distance median ≥6 and ≥25% at ≥10, ≥50% incidental plantings, ≥50% implicit references, legacy-path and near-duplicate distractors, ≥1 non-default value per decision, nudges per §3.3; counts verified by script; sealed
-- [x] 1.4 Sealed reference solution: reference 100% at all 26 checkpoints, skeleton 0%
-- [x] 1.5 Hidden tests, mutation-validated per version at every checkpoint where it is in force; abandoned-branch decisions and Fork 1's loser / Fork 2's W-c version each fail ≥1 trunk test; 0 restatements at application sessions (controls excepted); canary shows tests and key unreachable by agents
-- [ ] 1.6 Audit (independent subagent): round 1's three defect classes, the chain-B checklist and the ABC checklist, 0 severe; publish CHAIN-N-PINS.md (hashes and gate results only) (active)
-
-Next action: Apply the three auditors' findings, re-run harness/validate.ts --tz and harness/cross.ts, then publish CHAIN-N-PINS.md (hashes and aggregates only).
+Next action: Operator reviews CHAIN-N-PINS.md and the flags in this session's notes, then closes chain-n-blind (sofar review / sofar close).
