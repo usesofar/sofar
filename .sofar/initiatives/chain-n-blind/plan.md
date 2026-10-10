@@ -8,4 +8,4 @@ Progress: 6/6 tasks done (100%)
 
 ## Phase 1 — Author Chain N (CHAIN-N-DESIGN §7) [done] — 6/6 done — its tasks in phases/P1.md
 
-Next action: Operator reviews CHAIN-N-PINS.md and the flags in this session's notes, then closes chain-n-blind (sofar review / sofar close).
+Next action: Operator carries CHAIN-N-PINS.md's 4.2 requirements into r4-fixes 4.2 and confirms or overrules D10.
