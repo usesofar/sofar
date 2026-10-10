@@ -8,4 +8,4 @@ Progress: 6/6 tasks done (100%)
 
 ## Phase 1 — Author Chain N (CHAIN-N-DESIGN §7) [done] — 6/6 done — its tasks in phases/P1.md
 
-Next action: Operator carries CHAIN-N-PINS.md's 4.2 requirements into r4-fixes 4.2 and confirms or overrules D10.
+Next action: Operator confirms or overrules chain-n-blind D10 (tiers 14.5/52.5/33, 86 versions).
