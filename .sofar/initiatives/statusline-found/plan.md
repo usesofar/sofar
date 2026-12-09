@@ -8,4 +8,4 @@ Progress: 4/4 tasks done (100%) (plan: 3/3 done; found: 0 open of 1)
 
 ## Phase 1 — Gauge all known work [done] — 4/4 done — its tasks in phases/P1.md
 
-Next action: Operator runs node packaging/npm/stage-approve.mjs 0.41.0 once release.yml stages the six packages, then upgrades the global install and closes statusline-found.
+Next action: Before the next release, move release.yml's aarch64-apple-darwin core build from macos-15 to macos-26 (capacity).
