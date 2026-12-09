@@ -1,18 +1,12 @@
 # AGENTS.md — sofar repo
 
 Routing for any agent that auto-reads AGENTS.md (Codex, OpenCode, etc.).
-This repo tracks its work in a sofar record; orientation is mandatory.
+This repo tracks its work in a sofar record (protocol block below).
 
-1. BEFORE any work: run `sofar status` and orient from the record in
-   `.sofar/` (detail in `.sofar/initiatives/<slug>/plan.md` and
-   `decisions.md`; authoritative contracts in `docs/SPEC.md`). Do not ask
-   the user for context the record already answers. (the archived pre-migration
-   record lives in docs/ under the pre-rename product name — history only,
-   never written.)
-2. Follow the protocol, engineering conventions, and guard-rails in
-   `CLAUDE.md` (this directory). They bind every tool, not just Claude
-   Code. The protocol rules there are the single source — they are not
-   duplicated here.
+1. Authoritative contracts are in `docs/SPEC.md`. The archived
+   pre-migration record in `product doc/` is history only, never written.
+2. Follow the engineering conventions and guard-rails in `CLAUDE.md`
+   (this directory). They bind every tool, not just Claude Code.
 
 <!-- sofar:protocol -->
 ## Sofar protocol (jurisdiction is total)
