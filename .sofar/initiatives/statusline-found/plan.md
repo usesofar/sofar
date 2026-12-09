@@ -8,4 +8,4 @@ Progress: 4/4 tasks done (100%) (plan: 3/3 done; found: 0 open of 1)
 
 ## Phase 1 — Gauge all known work [done] — 4/4 done — its tasks in phases/P1.md
 
-Next action: Operator eyeballs the new segment and the ◑ width on their terminal font, then sofar close statusline-found (this record bound main).
+Next action: Operator checks the ◑ width on their terminal font, then sofar close statusline-found to unbind main.
