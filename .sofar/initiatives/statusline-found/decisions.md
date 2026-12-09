@@ -6,3 +6,4 @@ One line per decision, in log order. Its full text — chose, over, because, the
 
 - D1·w217 — superseded by D2·8vcv
 - D2·8vcv 2026-12-09 — (supersedes D1·w217) rule: The status line reads like 1/23 +10: progress over all known work, found work as +N.
+- D3·08ry 2026-12-09 — rule: The progress pie includes the half pie.

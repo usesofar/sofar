@@ -43,7 +43,7 @@ import { updateNotice, type UpdateCheckDeps, type UpdateNotice } from './update-
  * the kernel's progress pie as the sole glyph, where it does real work as
  * the task-progress gauge (D9). D13 narrowed that pie to ○◔◕●, dropping ◑
  * because common coding fonts lack it and the fallback draws it wider than
- * its neighbours — a gauge that changes width shifts every segment after
+ * its neighbours (statusline-found D3 restored it: ○◔◑◕●) — a gauge that changes width shifts every segment after
  * it. Both meters keep their text labels in every mode (D10, extended to
  * ctx by D11): `cache` and `ctx` — word over glyph.
  * The model name is toned by family (D11) and the ctx percentage by fill

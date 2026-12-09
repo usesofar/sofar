@@ -109,8 +109,8 @@ impl Style {
     }
 }
 
-/// ○◔◕● — the Unicode pie; ASCII mode has none.
-const PIE: [&str; 4] = ["○", "◔", "◕", "●"];
+/// ○◔◑◕● — the Unicode pie (◑ restored by statusline-found D3); ASCII mode has none.
+const PIE: [&str; 5] = ["○", "◔", "◑", "◕", "●"];
 
 /// `pieFor(done, total, sym)`: empty in ASCII mode or with no total.
 #[must_use]
@@ -127,7 +127,7 @@ pub fn pie_for(done: f64, total: f64, unicode: bool) -> &'static str {
         return PIE[0];
     }
     if r == 1.0 {
-        return PIE[3];
+        return PIE[PIE.len() - 1];
     }
     let steps = PIE.len() - 2;
     #[allow(
@@ -158,7 +158,9 @@ mod tests {
     fn pie_steps() {
         assert_eq!(pie_for(0.0, 4.0, true), "○");
         assert_eq!(pie_for(1.0, 4.0, true), "◔");
-        assert_eq!(pie_for(2.0, 4.0, true), "◔");
+        assert_eq!(pie_for(2.0, 4.0, true), "◑");
+        assert_eq!(pie_for(1.0, 3.0, true), "◔");
+        assert_eq!(pie_for(2.0, 3.0, true), "◑");
         assert_eq!(pie_for(3.0, 4.0, true), "◕");
         assert_eq!(pie_for(4.0, 4.0, true), "●");
         assert_eq!(pie_for(1.0, 4.0, false), "");

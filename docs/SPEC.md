@@ -8912,15 +8912,15 @@ Flag/env contract:
 argv directly, so registration is acceptance-only.
 
 Progress pies (4.2): initiative headers on the styled status/list/next
-surfaces carry a pie glyph quantized from the plan gauge's done/planned
-(§Planned and found scope) — ○ ◔ ◕ ●
+surfaces carry a pie glyph quantized from the status gauge's done/total
+(§Planned and found scope) — ○ ◔ ◑ ◕ ●
 with honest endpoints (● only at 100%, ○ only at 0) and ties rounding DOWN
-(exactly half → ◔) — colored on the checkbox ramp (green complete, yellow
-in progress, dim untouched). The ramp EXCLUDES ◑ (U+25D1) by felt-cost
-D13: common coding fonts lack it, so terminals fall back to a symbol font
-that draws it wider than ○◔◕●, and a gauge whose width changes with its
-value shifts every character after it. Any future ramp member must be
-verified present in ordinary coding fonts. Banding derives from ramp
+(exactly a third → ◔, exactly two thirds → ◑; exactly half reads ◑) —
+colored on the checkbox ramp (green complete, yellow in progress, dim
+untouched). ◑ (U+25D1), dropped by felt-cost D13/D14 because some coding
+fonts lack it and the fallback draws it wider, is back by statusline-found
+D3 at the operator's call: the half step is worth a possible width shift
+where the font falls back. Banding derives from ramp
 length, not hardcoded thresholds. The ASCII set renders no pie: the
 numeric fraction already carries the value. Zero-total initiatives render
 no pie and no fraction.

@@ -362,17 +362,18 @@ describe('pieFor (4.2)', () => {
     const u = symbolsFor(true)
     expect(pieFor(0, 8, u)).toBe('○')
     expect(pieFor(1, 8, u)).toBe('◔')
-    expect(pieFor(4, 8, u)).toBe('◔') // exactly half: ties round down (D13)
-    expect(pieFor(5, 8, u)).toBe('◕')
+    expect(pieFor(2, 8, u)).toBe('◔')
+    expect(pieFor(4, 8, u)).toBe('◑') // exactly half
+    expect(pieFor(1, 3, u)).toBe('◔') // exactly a third: ties round down
+    expect(pieFor(2, 3, u)).toBe('◑') // exactly two thirds: ties round down
+    expect(pieFor(6, 8, u)).toBe('◕')
     expect(pieFor(7, 8, u)).toBe('◕') // not ● until truly done
     expect(pieFor(8, 8, u)).toBe('●')
   })
 
-  it('the ramp excludes ◑ — the glyph that font-fell-back wide (D13)', async () => {
-    const { symbolsFor, pieFor } = await import('../src/cli/ui/symbols')
-    const u = symbolsFor(true)
-    expect(u.pie).toEqual(['○', '◔', '◕', '●'])
-    for (let done = 0; done <= 20; done++) expect(pieFor(done, 20, u)).not.toBe('◑')
+  it('the ramp has the half pie back (statusline-found D3)', async () => {
+    const { symbolsFor } = await import('../src/cli/ui/symbols')
+    expect(symbolsFor(true).pie).toEqual(['○', '◔', '◑', '◕', '●'])
   })
 
   it('bands are derived from ramp length, not hardcoded', async () => {

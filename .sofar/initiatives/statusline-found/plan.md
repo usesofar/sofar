@@ -4,8 +4,8 @@
 
 Goal: Status line gauges all known work: <done>/<planned+found> +<found> (supersedes scope-baseline D1's plan-only gauge)
 
-Progress: 3/3 tasks done (100%)
+Progress: 4/4 tasks done (100%) (plan: 3/3 done; found: 0 open of 1)
 
-## Phase 1 — Gauge all known work [done] — 3/3 done — its tasks in phases/P1.md
+## Phase 1 — Gauge all known work [done] — 4/4 done — its tasks in phases/P1.md
 
-Next action: Operator eyeballs the new segment on a live record, then sofar close statusline-found (this record bound main; closing frees it).
+Next action: Operator eyeballs the new segment and the ◑ width on their terminal font, then sofar close statusline-found (this record bound main).

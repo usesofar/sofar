@@ -37,7 +37,7 @@ export interface Symbols {
   ellipsis: string
   /** ▸ — pointer/current-row marker. */
   pointer: string
-  /** ○◔◕● — progress pie, empty→full; empty array = no pie (ASCII). */
+  /** ○◔◑◕● — progress pie, empty→full; empty array = no pie (ASCII). */
   pie: readonly string[]
 }
 
@@ -59,7 +59,7 @@ const UNICODE: Symbols = {
   ellipsis: '…',
   pointer: '▸',
   // ◑ (U+25D1) is deliberately absent — see pieFor (felt-cost D13).
-  pie: ['○', '◔', '◕', '●'],
+  pie: ['○', '◔', '◑', '◕', '●'],
 }
 
 const ASCII: Symbols = {
@@ -92,15 +92,14 @@ export function symbolsFor(unicode: boolean): Symbols {
  * members split the middle evenly. Empty string when the symbol set has
  * no pie (ASCII: the numeric fraction already carries the value).
  *
- * The ramp is ○◔◕● — four members, NOT the five it started with. ◑
- * (U+25D1) was dropped in felt-cost D13: it is missing from common coding
- * fonts, so terminals fall back to a symbol font that draws it wider than
- * its neighbours, and a gauge that changes width as progress moves shifts
- * everything after it. ○◔◕● all sit in the same fonts and stay one cell.
+ * The ramp is ○◔◑◕●. ◑ (U+25D1) was dropped in felt-cost D13/D14 — some
+ * coding fonts lack it and the fallback draws it wider — and restored by
+ * statusline-found D3 at the operator's call: the half step is worth a
+ * possible width shift where the font falls back.
  * The banding is derived from sym.pie.length rather than hardcoded, so a
  * ramp of any size still quantizes correctly.
  *
- * Ties round DOWN (exactly half → ◔, not ◕) — the same refusal to
+ * Ties round DOWN (exactly a third → ◔, two thirds → ◑) — the same refusal to
  * overstate progress that keeps ● away from anything short of done.
  */
 export function pieFor(done: number, total: number, sym: Symbols): string {
