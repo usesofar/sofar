@@ -50,7 +50,7 @@ describe('scope-baseline — planned vs found', () => {
     expect(s.phases[0]?.tasks.every((t) => !('found' in t))).toBe(true)
   })
 
-  it('the gauge: plan fraction, drops out of the denominator, open work as one count', () => {
+  it('the gauge: all known work, drops out of the denominator, found work as +N (statusline-found D2)', () => {
     const s = fold([
       plan([{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }]),
       move('1', 'done'),
@@ -61,13 +61,13 @@ describe('scope-baseline — planned vs found', () => {
     ])
     const p = taskProgress(s.phases)
     expect(p).toMatchObject({ plan_done: 1, plan_dropped: 1, plan_total: 4, remaining: 4 })
-    // 1 of 3 planned done; open: 2 planned + 2 found.
-    expect(statusFraction(statusGauge(p))).toBe('1/3 (4 left)')
+    // 2 of 6 live tasks done (1 planned + f1); 3 of the 6 were found.
+    expect(statusFraction(statusGauge(p))).toBe('2/6 +3')
   })
 
-  it('with nothing planned left to gauge, it gauges every task and shows no separate count', () => {
+  it('with every planned task dropped, the found work is the whole total', () => {
     const s = fold([plan([{ id: '1', status: 'active' }]), move('1', 'dropped'), add('f1', 'done'), add('f2')])
-    expect(statusFraction(statusGauge(taskProgress(s.phases)))).toBe('1/2')
+    expect(statusFraction(statusGauge(taskProgress(s.phases)))).toBe('1/2 +2')
   })
 
   it('the Progress breakdown names plan and found work, and is absent with nothing found', () => {

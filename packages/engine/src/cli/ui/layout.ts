@@ -91,7 +91,7 @@ function fullZoom(state: InitiativeState, options: LayoutOptions): string[] {
   const { style: s, symbols: sym } = options
   const lines: string[] = []
   const p = taskProgress(state.phases)
-  // The pie gauges the plan, as the status line does (scope-baseline 1.2).
+  // The pie gauges all known work, as the status line does (statusline-found D2).
   const gauge = statusGauge(p)
   const phaseCount = state.phases.length
   lines.push(

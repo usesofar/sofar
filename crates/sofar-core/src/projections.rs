@@ -809,18 +809,15 @@ pub fn close_offer(p: TaskProgress) -> String {
 /// `closeOfferLines`: the digest's offer on a resolved stage.
 #[must_use]
 pub fn close_offer_lines(slug: &str, p: TaskProgress) -> Vec<String> {
-    let g = status_gauge(p);
+    let plan = plan_fraction(p);
     if p.remaining == 0 {
         return vec![format!(
-            "Planned scope resolved ({}/{}) — offer the operator to close it: `sofar close {slug}`",
-            g.done, g.of
+            "Planned scope resolved ({plan}) — offer the operator to close it: `sofar close {slug}`"
         )];
     }
     vec![
         format!(
-            "Planned scope resolved ({}/{}); {} open — offer the operator to close it,",
-            g.done,
-            g.of,
+            "Planned scope resolved ({plan}); {} open — offer the operator to close it,",
             follow_ups_text(p.remaining)
         ),
         format!(
@@ -880,45 +877,41 @@ pub fn scope_text(p: TaskProgress) -> String {
     )
 }
 
-/// `statusGauge` (scope-baseline 1.2): progress against the plan, drops out
-/// of the denominator, every open task as `left` only while found work is
-/// open. A plan with nothing left in it gauges all tasks instead.
+/// `statusGauge` (statusline-found D2, superseding scope-baseline 1.2's
+/// plan-only gauge): progress over ALL known work — done over every task not
+/// dropped — with `found` the found tasks inside that total, shown as `+N`
+/// only while there are any.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StatusGauge {
     pub done: u64,
     pub of: u64,
-    pub left: Option<u64>,
+    pub found: Option<u64>,
 }
 
 #[must_use]
 pub fn status_gauge(p: TaskProgress) -> StatusGauge {
-    let plan_of = p.plan_total - p.plan_dropped;
-    let planned = plan_of > 0;
-    let done = if planned { p.plan_done } else { p.done };
-    let of = if planned {
-        plan_of
-    } else {
-        p.total - p.dropped
-    };
-    let plan_open = if planned {
-        plan_of - p.plan_done
-    } else {
-        p.remaining
-    };
+    let found = (p.total - p.plan_total) - (p.dropped - p.plan_dropped);
     StatusGauge {
-        done,
-        of,
-        left: (p.remaining > plan_open).then_some(p.remaining),
+        done: p.done,
+        of: p.total - p.dropped,
+        found: (found > 0).then_some(found),
     }
 }
 
-/// `statusFraction`.
+/// `statusFraction`: `<done>/<of>`, then ` +<found>` when found work exists.
 #[must_use]
 pub fn status_fraction(g: StatusGauge) -> String {
-    match g.left {
+    match g.found {
         None => format!("{}/{}", g.done, g.of),
-        Some(left) => format!("{}/{} ({left} left)", g.done, g.of),
+        Some(found) => format!("{}/{} +{found}", g.done, g.of),
     }
+}
+
+/// `planFraction`: the plan alone, `<plan done>/<planned not dropped>` — what
+/// the resolved-stage offer reports.
+#[must_use]
+pub fn plan_fraction(p: TaskProgress) -> String {
+    format!("{}/{}", p.plan_done, p.plan_total - p.plan_dropped)
 }
 
 /// `progressText`: the headline sentence, byte-identical without drops.
@@ -2148,7 +2141,7 @@ mod tests {
     }
 
     #[test]
-    fn status_gauge_measures_the_plan_and_counts_found_work_as_left() {
+    fn status_gauge_counts_all_known_work_and_found_work_as_plus() {
         let gauge = |done, dropped, total, plan_done, plan_dropped, plan_total| {
             status_fraction(status_gauge(TaskProgress {
                 done,
@@ -2160,18 +2153,18 @@ mod tests {
                 plan_total,
             }))
         };
-        // Nothing found: exactly the old fraction.
+        // Nothing found: a bare fraction.
         assert_eq!(gauge(9, 0, 10, 9, 0, 10), "9/10");
-        // A planned drop leaves the denominator.
+        // A drop leaves the denominator.
         assert_eq!(gauge(8, 1, 10, 8, 1, 10), "8/9");
-        // stage-3-alpha's shape: plan 3/13, 98 open in all.
-        assert_eq!(gauge(237, 11, 346, 3, 1, 14), "3/13 (98 left)");
-        // Found work all done: the plan alone.
-        assert_eq!(gauge(7, 0, 8, 4, 0, 5), "4/5");
-        // Plan resolved, found work open.
-        assert_eq!(gauge(5, 0, 7, 5, 0, 5), "5/5 (2 left)");
-        // No plan left to gauge: all tasks, no `left`.
-        assert_eq!(gauge(1, 1, 3, 0, 1, 1), "1/2");
+        // The operator's example: plan 1/13, 10 found, all open.
+        assert_eq!(gauge(1, 0, 23, 1, 0, 13), "1/23 +10");
+        // stage-3-alpha's shape: 332 found, 10 of them dropped.
+        assert_eq!(gauge(237, 11, 346, 3, 1, 14), "237/335 +322");
+        // Found work all done still counts as found.
+        assert_eq!(gauge(7, 0, 8, 4, 0, 5), "7/8 +3");
+        // A dropped found task leaves both the total and the +N.
+        assert_eq!(gauge(1, 1, 3, 0, 1, 1), "1/2 +2");
     }
 
     #[test]

@@ -1879,21 +1879,21 @@ and `sofar status`, and as a fixed digest block before the next task
 `<K> need(s) your call` segment after the record segment while any is
 open and the record is not closed; the task fraction never counts them.
 
-**Status-line gauge.** The record segment reads `<pie> <slug>
-<done>/<planned>[ (<N> left)]`. `<planned>` is the planned tasks not
-dropped (a drop leaves the denominator, so no dropped count is shown),
-`<done>` the planned tasks done, and the pie is quantized from that pair.
-` (<N> left)` — every open task, planned and found — appears ONLY while
-found work is open, so a plan-only record reads as a bare fraction. When no
-planned task is left to gauge (none planned, or all dropped), it gauges
-every task and shows no `left`. Found work, however much of it, never moves
-the fraction.
+**Status-line gauge (statusline-found D2, superseding scope-baseline 1.2).**
+The record segment reads `<pie> <slug> <done>/<total>[ +<found>]`, e.g.
+`1/23 +10`. `<total>` is every task not dropped, planned and found (a drop
+leaves the denominator, so no dropped count is shown), `<done>` every task
+done, and the pie is quantized from that pair — so finding work moves the pie
+back, because it is real work left. ` +<found>` is the found tasks inside
+`<total>` (dropped ones excluded), done or open; it appears ONLY while there
+are any, so a plan-only record reads as a bare fraction. The styled status
+and portfolio headers draw their pie from the same gauge.
 
 **A resolved stage (scope-baseline 3.1, D6).** When every planned task is
 done or dropped on an `active` record, the stage is finished and sofar offers
-to close it. The status line reads `<pie> <slug> <done>/<planned> · close?`,
-with ` (<N> follow-ups)` when found work is still open — the open count moves
-from `(<N> left)` into the offer, since every open task is a follow-up then.
+to close it. The status line adds ` · close?` after the gauge, with
+` (<N> follow-ups)` when found work is still open — every open task is a
+follow-up then. The offer's digest line reports the plan alone.
 The digest carries a fixed line before the next task: `Planned scope resolved
 (<done>/<planned>) — offer the operator to close it: \`sofar close <slug>\``,
 or with follow-ups open, the carry: `sofar new <next> --supersedes <slug>
@@ -1908,8 +1908,7 @@ and the audit names nothing as left behind. An id that would collide takes a
 **Progress breakdown.** `Progress: …` in `sofar status`, the digest and
 plan.md stays the whole-record figure, followed — only when the record has
 found work — by ` (plan: <done>/<planned> done; found: <open> open of
-<total>)`. The styled status and portfolio headers append the same clause
-and draw their pie from the plan gauge.
+<total>)`. The styled status and portfolio headers append the same clause.
 
 ## Links (linked-context — declared waits_on, derived cites)
 Records relate to each other ONLY through links at task grain. There is no

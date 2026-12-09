@@ -462,30 +462,31 @@ export function scopeText(p: TaskProgress): string {
 }
 
 /**
- * The status line's gauge (scope-baseline 1.2): progress against the PLAN,
- * drops out of the denominator, and every open task as one number — shown
- * only when found work is open, so a record whose plan is all it holds reads
- * `done/total` as it always did. A plan with nothing left in it (every
- * planned task dropped, or none planned) gauges all tasks instead.
+ * The status line's gauge (statusline-found D2, superseding scope-baseline
+ * 1.2's plan-only gauge): progress over ALL known work — done over every task
+ * not dropped — with `found` the found tasks inside that total, shown as `+N`
+ * only while there are any. A plan-only record reads `done/total` as it
+ * always did.
  */
 export interface StatusGauge {
   done: number
   of: number
-  /** Every open task, found work included; null when only planned work is open. */
-  left: number | null
+  /** Found tasks inside `of` (dropped ones excluded); null when there are none. */
+  found: number | null
 }
 
 export function statusGauge(p: TaskProgress): StatusGauge {
-  const planOf = p.plan_total - p.plan_dropped
-  const planned = planOf > 0
-  const done = planned ? p.plan_done : p.done
-  const of = planned ? planOf : p.total - p.dropped
-  const planOpen = planned ? planOf - p.plan_done : p.remaining
-  return { done, of, left: p.remaining > planOpen ? p.remaining : null }
+  const found = p.total - p.plan_total - (p.dropped - p.plan_dropped)
+  return { done: p.done, of: p.total - p.dropped, found: found > 0 ? found : null }
 }
 
 export function statusFraction(g: StatusGauge): string {
-  return g.left === null ? `${g.done}/${g.of}` : `${g.done}/${g.of} (${g.left} left)`
+  return g.found === null ? `${g.done}/${g.of}` : `${g.done}/${g.of} +${g.found}`
+}
+
+/** The plan alone, `<plan done>/<planned not dropped>` — what the resolved-stage offer reports. */
+export function planFraction(p: TaskProgress): string {
+  return `${p.plan_done}/${p.plan_total - p.plan_dropped}`
 }
 
 /**
@@ -509,12 +510,12 @@ export function closeOffer(p: TaskProgress): string {
 
 /** The digest's offer on a resolved stage: offer the close, and the carry when follow-ups are open. */
 export function closeOfferLines(slug: string, p: TaskProgress): string[] {
-  const g = statusGauge(p)
+  const plan = planFraction(p)
   if (p.remaining === 0) {
-    return [`Planned scope resolved (${g.done}/${g.of}) — offer the operator to close it: \`sofar close ${slug}\``]
+    return [`Planned scope resolved (${plan}) — offer the operator to close it: \`sofar close ${slug}\``]
   }
   return [
-    `Planned scope resolved (${g.done}/${g.of}); ${followUpsText(p.remaining)} open — offer the operator to close it,`,
+    `Planned scope resolved (${plan}); ${followUpsText(p.remaining)} open — offer the operator to close it,`,
     `carrying them into the next record: \`sofar new <next> --supersedes ${slug} --carry\``,
   ]
 }

@@ -556,8 +556,8 @@ pub fn run_statusline(root: &Path, input: &str, styled: bool) -> String {
             } else {
                 style.accent(&slug)
             };
-            // The gauge measures the PLAN (scope-baseline 1.2); found work
-            // shows only as the `(N left)` open count.
+            // The gauge measures all known work (statusline-found D2); found
+            // work shows as `+N` inside that total.
             let gauge = status_gauge(progress);
             #[allow(clippy::cast_precision_loss, reason = "task counts are small")]
             let pie = pie_for(gauge.done as f64, gauge.of as f64, icons);
@@ -573,17 +573,10 @@ pub fn run_statusline(root: &Path, input: &str, styled: bool) -> String {
                 };
                 format!("{toned} ")
             };
-            // A resolved stage on a live record (scope-baseline 3.1): the
-            // fraction reads full, and open follow-ups move into the offer.
+            // A resolved stage on a live record (scope-baseline 3.1) adds the
+            // close offer; the fraction is unchanged.
             let offer = !closed && crate::projections::stage_resolved(progress);
-            let fraction = status_fraction(if offer {
-                crate::projections::StatusGauge {
-                    left: None,
-                    ..gauge
-                }
-            } else {
-                gauge
-            });
+            let fraction = status_fraction(gauge);
             let body = if progress.total > 0 {
                 format!("{pie_cell}{slug} {fraction}")
             } else {

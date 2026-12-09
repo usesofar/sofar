@@ -35,7 +35,7 @@ import { updateNotice, type UpdateCheckDeps, type UpdateNotice } from './update-
  * D7/D8) — the rent-meter. Wired as Claude Code's statusLine command, it
  * reads the statusline JSON from stdin and prints ONE line:
  *
- *   <model> · <dir> · <branch> · <pie> <slug> <done>/<planned>[ (<N> left)]
+ *   <model> · <dir> · <branch> · <pie> <slug> <done>/<total>[ +<found>]
  *     · ctx <N>K · cache <warm%>[⚠|✓]
  *
  * Icons are text glyphs in the house vocabulary (cli-ui 1.3), never emoji
@@ -501,10 +501,9 @@ export function runStatusline(
     // and carries its terminal word. Nothing else changes, so an OPEN record
     // — every record before this existed — renders byte-identically.
     const slug = closed ? style.dim(record.slug) : style.accent(record.slug)
-    // The gauge measures the PLAN (scope-baseline 1.2): found work never moves
-    // the pie or the fraction, it shows as one open count — `(N left)` — and
-    // only while some is open. Drops leave the denominator, so a stage whose
-    // planned work is all resolved reads full.
+    // The gauge measures all known work (statusline-found D2): found work
+    // joins the total, so the pie drops when work is found, and shows as
+    // `+N` inside it. Drops leave the denominator.
     const gauge = statusGauge(record.progress)
     // Task-progress pie (D9), colored by the next.ts convention: done →
     // success, in progress → warn, untouched → dim. Glyph mode only.
@@ -515,10 +514,10 @@ export function runStatusline(
         : `${
             gauge.done === gauge.of ? style.success(pie) : gauge.done > 0 ? style.warn(pie) : style.dim(pie)
           } `
-    // A resolved stage on a live record (scope-baseline 3.1): the fraction
-    // reads full, and the open follow-ups move into the offer to close it.
+    // A resolved stage on a live record (scope-baseline 3.1) adds the offer
+    // to close it; the fraction is unchanged.
     const offer = !closed && stageResolved(record.progress)
-    const fraction = statusFraction(offer ? { ...gauge, left: null } : gauge)
+    const fraction = statusFraction(gauge)
     const body = record.progress.total > 0 ? `${pieCell}${slug} ${fraction}` : slug
     segments.push(closed ? `${body} ${style.dim(record.status)}` : body)
     if (offer) segments.push(style.info(closeOffer(record.progress)))

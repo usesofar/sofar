@@ -354,7 +354,7 @@ describe('sofar statusline — rent-meter (felt-cost 3.2, D4)', () => {
     expect(line).toContain(`\x1b[32m●\x1b[39m \x1b[35m${fixture.slug}\x1b[39m 2/2`)
   })
 
-  it('found work never moves the plan gauge; open work shows as one count (scope-baseline 1.2)', () => {
+  it('found work joins the total and shows as +N (statusline-found D2)', () => {
     const fixture = planned() // 1.1 done, 1.2 active, 1.3 pending
     const add = (id: string, status: 'pending' | 'done') =>
       makeEvent({
@@ -365,13 +365,12 @@ describe('sofar statusline — rent-meter (felt-cost 3.2, D4)', () => {
         type: 'task_added',
         payload: { phase: 'Build', id, title: `found ${id}`, status },
       })
-    // Two found tasks done: the plan alone, exactly as before.
+    // Two found tasks done: they join both sides of the fraction.
     appendEvents(fixture.eventsPath, [add('f1', 'done'), add('f2', 'done')])
-    expect(runStatusline(fixture.root, statusJson())).toContain(`${fixture.slug} 1/3 ·`)
-    // Three found tasks open: the plan still reads 1/3, and every open
-    // task — 2 planned + 3 found — is the one number shown.
+    expect(runStatusline(fixture.root, statusJson())).toContain(`${fixture.slug} 3/5 +2 ·`)
+    // Three more found, open: the total grows and the pie falls back.
     appendEvents(fixture.eventsPath, [add('f3', 'pending'), add('f4', 'pending'), add('f5', 'pending')])
-    expect(runStatusline(fixture.root, statusJson())).toContain(`${fixture.slug} 1/3 (5 left) ·`)
+    expect(runStatusline(fixture.root, statusJson())).toContain(`${fixture.slug} 3/8 +5 ·`)
   })
 
   it('leaves a drop-free record byte-identical', () => {
