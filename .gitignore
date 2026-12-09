@@ -19,3 +19,4 @@ packaging/npm/*/sofar-core*
 
 # staged core digests (r4-fixes A12): a release artefact like the binaries
 /packaging/npm/core-digests.json
+/.build/

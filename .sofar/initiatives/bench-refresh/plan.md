@@ -4,54 +4,15 @@
 
 Goal: Benchmark sofar in rounds to make it far superior AND to publish credible launch claims for every segment (solo devs, engineering teams, enterprises; seat-based). The workload is the Boopada planner (travel-planner). The matrix is agent × memory across Claude Code, Codex, Cursor and OpenCode: native memory vs sofar vs sofar + drive (where an adapter exists) vs bare (D6, D10, D11); CLAUDE.md, Obsidian and Notion arms plus one subagent-orchestrator arm on Claude Code (D12). Claims C1–C8 plus a per-plan savings cut. Every round produces a loss study of every gap, fallback and failure, with ranked, pre-predicted fixes (D5, D10). Public numbers come only from the held-out chain. Budget: half the user's weekly Claude limit (D9). Runs are unattended (D13).
 
-Progress: 24 done, 1 dropped, 1 remaining
+Progress: 24 done, 1 dropped, 2 remaining
 
-## Phase 1 — Claim + round design [done] — 5/5 done
+## Phase 1 — Claim + round design [done] — 5/5 done — its tasks in phases/P1.md
 
-- [x] 1.1 Fix each claim's wording and metric.
-- C1: billed tokens per completed task, task-only and total (D8), plus the D11 per-plan cut.
-- C2: questions asked, words added by the operator, turns to first correct edit.
-- C3: per-decision re-violation rate.
-- C4: unattended tasks, interventions, operator minutes.
-- C5: hidden-test pass rate, regressions, rework, blind review.
-- C6: C2 with a different agent resuming.
-- C7: collisions and contradictions.
-- C8: why-question accuracy and time.
-- Also freeze the D5/D10 loss taxonomy and bookkeeping share.
-- [x] 1.2 Build the arms.
-- Claude Code: auto-memory | sofar | sofar+drive | built-in subagents | bare | CLAUDE.md | Obsidian | Notion.
-- Codex: memories | sofar | sofar+drive | bare.
-- Cursor via cursor-agent (composer-2.5): Rules+AGENTS.md | sofar | bare.
-- OpenCode (grok-build-0.1, or grok-4.5 if it fails calibration): AGENTS.md+memory plugin | sofar | bare.
-- One shared memory-protocol text plus the D8 clause. One-time logins: Notion MCP, OpenCode xAI credit.
-- [x] 1.3 Workload: the Boopada planner authored in initiative travel-planner (skeleton, fixtures, chains A and B, hidden tests)
-- [x] 1.4 Settle the round-1 engine version: decide whether to trim tool schemas (~3.5k tokens every turn) and the digest first, then pin the exact release under test
-- [x] 1.5 Calibration run (D9): one Claude Code arm, two sessions of chain A. Read each plan's meter before and after, derive reps per arm within half the weekly limit, and pick the Claude model (Opus 5 vs Sonnet 5) and the Grok model. Reconcile C3 with drift-certification scenario 4.
+## Phase 2 — Pre-registration + harness [done] — 5/5 done — its tasks in phases/P2.md
 
-## Phase 2 — Pre-registration + harness [done] — 5/5 done
+## Phase 3 — Round 1 runs (chain A, tuning) [done] — 2/2 done — its tasks in phases/P3.md
 
-- [x] 2.1 Freeze predictions (including the 30–50% savings hypothesis), metrics and the analysis plan before run 1. C5 is tested two-sided. Losses are published as losses. The user approves the freeze.
-- [x] 2.2 One-command public harness, ported from handoff-bench.
-- Arm setup per agent, usage extraction per agent, hidden-test scoring, cross-family blind review.
-- Loss-study extraction: per-task deltas; bookkeeping share; driver run, stall and handoff events; hook blocks, tool errors, truncation, workarounds, all with evidence.
-- [x] 2.3 Smoke-run each arm once. Verify isolation, pinned model and effort, the declared configs, and no memory leaks between arms.
-- [x] 2.4 Unattended runner (D13).
-- Resumable cell ledger and weekly budget ledger.
-- launchd job plus caffeinate; per-cell isolated clone and timeout.
-- Failure rows on hang; a notification at each human gate.
-- [x] 2.5 Lossless efficiency (D33): cut only spend that yields no scored number.
-- Drive tokens from child transcripts; per-task scores for drive and subagents; `run.ts fork` checkpoint forks; `run.ts tier0` overhead meter; analysis/orchestration_spend.py; recursive tests hash.
-- handoff-bench 1ae97c6 and 2f2aa87; PRE-REGISTRATION-R2 §3.5, §4.12–§4.16 and §8b.
-
-## Phase 3 — Round 1 runs (chain A, tuning) [done] — 2/2 done
-
-- [x] 3.1 Chain A across all arms with n reps. Backs C1, C2, C3, C5, the added-work score and the plan-savings cut.
-- [x] 3.3 C4: sofar+drive arms vs the built-in subagent orchestrator vs harness-launched sofar on chain A, unattended. Record every stall, needs_user, timeout and adapter incapacity.
-
-## Phase 4 — Loss study + improvements [done] — 2/2 done
-
-- [x] 4.1 Loss-study report: every score gap, fallback and failure, classified with evidence and ranked by expected gain × frequency ÷ effort. Name the top big-win fixes, each with a PREDICTED gain (D10).
-- [x] 4.2 User picks which big-win fixes to build. Open an initiative per fix; build, test and release between rounds (the user runs npm publish).
+## Phase 4 — Loss study + improvements [done] — 2/2 done — its tasks in phases/P4.md
 
 ## Phase 5 — Round 2 [active] — 7/8 (1 dropped) done
 
@@ -71,12 +32,13 @@ Progress: 24 done, 1 dropped, 1 remaining
 - [-] 3.4 C7: N concurrent sessions on one repo, compared across arms
 - When it runs, it starts from a round-2 checkpoint fork rather than a fresh chain prefix (D33). (dropped)
 
-## Phase 6 — Evidence + launch assets [pending] — 3/4 done
+## Phase 6 — Evidence + launch assets [pending] — 3/5 done
 
 - [x] 3.6 Cheap proofs: install-to-first-resume time, zero-egress network trace, overhead footprint
 - [x] 6.1 Evidence report with CIs, round history, fix predictions vs outcomes, and losses shown. Publish the harness and workload. The user signs off.
 - [ ] 6.2 Launch assets: one headline number and chart per claim, the plan-savings table, the reproduce command, segment cuts
 - [x] 6.3 Replace stale public claims: one-pager R04 figures, install name @alignlabs/sofar, "adds nothing to your bill" next to --cost-cap
+- [ ] 6.4 X article replying to Supermemory's Claude Code memory post (draft ~/Desktop/sofar-x-article.md; operator posts) (active)
 
 Active phase: Phase 5 — Round 2
-Next action: Await memory-lead's classification of the S18 cliff (harness vs agent) — if they rule harness, the sofar cell re-runs from S18 per §7 (operator's go via Sofar Orch); otherwise nothing. Reps 2–3 of round 3 are the operator's to schedule; watch, score-batch and check-rep.py each as for rep 1 (counts only). No runner commits mid-round (hash 8ac9438). Round-4 carry: generated-projection merge conflicts (product), binding-move recording (D21), `score-batch --commit` helper.
+Next action: Operator works the "Before you post" checklist in ~/Desktop/sofar-x-article.md: change the website's "up to 40%" to match 13%, publish or drop the round 4 write-up link, then post.
