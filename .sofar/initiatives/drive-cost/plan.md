@@ -8,7 +8,7 @@ Progress: 1/9 tasks done (11%)
 
 ## Phase 1 — Measure [pending] — 1/1 done
 
-- [x] 1.1 Baseline from the 2026-09-29 linked-context runs: per task summed ctx, cache read/write, output, turns, peak ctx (task policy, runs 01M3PD3J… and 01M3PQW5…) vs the threshold-25% run 01M3PZHS…; PREDICT the saving before 2.x ships (bench-refresh D10)
+- [x] 1.1 Baseline from the 2026-09-29 linked-context runs: per task summed ctx, cache read/write, output, turns, peak ctx (task policy, runs 01M3PD3J… and 01M3PQW5…) vs the threshold-25% run 01M3PZHS…; PREDICT the saving before 2.x ships (bench-refresh D10) — verified pass @b97b2df (attempt 1)
 
 ## Phase 2 — Defaults [pending] — 0/6 done
 
