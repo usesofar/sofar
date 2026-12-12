@@ -5,3 +5,4 @@
 One line per decision, in log order. Its full text — chose, over, because, the operator's words — is in decisions/D<n>.md, or `sofar show D<n>`.
 
 - D1·vt2k 2026-11-13 — chose describeActivity reads tests_since_edit: a session with edits and no known test…
+- D2·vqcp 2026-12-12 — rule: Sofar is entirely open source; sync and the other hosted services are not being continued, and Railway is postponed.
