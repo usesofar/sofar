@@ -7876,6 +7876,18 @@ deletes it with the worktree's gitdir.
   refused copy, an unwritable store), and names `npm config set
   allow-scripts=sofar.sh --location=user` and `npm install -g sofar.sh
   --allow-scripts=sofar.sh` (r4-fixes U9; Windows keeps the stub by design).
+  OTHER INSTALLS (quieter-layer 2.5): a second Node install can hold its own
+  global sofar.sh, and a hook runs whichever one PATH or a ~/.local/bin link
+  reaches. Doctor reads `package.json` under every npm prefix it can see —
+  each PATH entry (capped at 64) and the bin links in it, the ~/.local/bin
+  links, and the version dirs of fnm, nvm, volta, asdf and mise (capped at 32
+  per manager), plus the Homebrew prefixes and ~/.npm-global — with no
+  network, no npm and no child process. Each install older than the running
+  one WARNs, naming its path, how hooks reach it (the first `sofar` on PATH,
+  a ~/.local/bin link) and one fix: `npm i -g --prefix "<prefix>"
+  sofar.sh@<version>` (`volta install sofar.sh@<version>` under volta;
+  `@latest` when the running build is a prerelease); else one ok line. Not
+  checked from a source checkout, where a dev build outranks every release.
   Shims present but not this release's bytes WARN, naming them, with
   `sofar init --refresh` as the repair. A passing Codex
   check means wired, not running: doctor cannot see whether Codex trusts the
@@ -10831,6 +10843,11 @@ stay the underlying derivation's, and exit codes are styling-independent.
   when a global install's `bin/sofar-core` is still the JavaScript stub, and
   not for the binary, a source checkout or Windows; the README installs with
   `--allow-scripts=sofar.sh`.
+- **Other installs (quieter-layer 2.5):** with fake fnm, nvm, volta, asdf,
+  mise and PATH trees, doctor WARNs once per older global sofar.sh with its
+  path, the link that reaches it and the fix, says nothing for a same or
+  newer one or the running install, and skips a source checkout. Tests:
+  test/stale-installs.test.ts.
 - **Self-activating core (r4-fixes A12):** with a fake core, a TypeScript boot
   built with its digest copies it into `$XDG_DATA_HOME/sofar/core/<version>/`
   (mode 755, no staging debris), points `current` at it by a relative symlink,

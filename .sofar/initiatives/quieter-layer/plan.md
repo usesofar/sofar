@@ -6,21 +6,23 @@ Goal: Make sofar quieter still without losing what it catches: a task-scoped ses
 
 Brief: the operator's words, 95 chars, verbatim in brief.md; `sofar show brief¶<k>` prints one paragraph.
 
-Progress: 0/8 tasks done (0%)
+Progress: 1/8 tasks done (12%)
 
 ## MCP upgrade [pending] — 0/2 done
 
 - [ ] 1.1 Move the MCP server from @modelcontextprotocol/sdk v1 to @modelcontextprotocol/server v2: stdio, every sofar_* tool unchanged, and Claude Code, Codex and Cursor still connect (negotiates 2025-11-25 and 2026-07-28)
 - [ ] 1.2 Tool annotations (readOnlyHint, idempotentHint, destructiveHint) on every sofar_* tool and a fixed tools/list order, inside the tool-surface budget
 
-## Quieter [pending] — 0/5 done
+## Quieter [pending] — 1/5 done
 
 - [ ] 2.1 SessionStart digest scoped to the session's work: rules and memories from other records only where they bear on the active task or its paths; both engines
 - [ ] 2.2 compact and resume re-inject only what changed since the session's last injection, not the full digest; both engines
 - [ ] 2.3 Edit notices drop the '…and more' overflow line; the reach stays one `sofar find` away; both engines
 - [ ] 2.4 The UserPromptSubmit status line only when something changed since the last prompt; both engines
-- [ ] 2.5 sofar doctor warns when another Node install on the machine holds an older global sofar.sh
+- [x] 2.5 sofar doctor warns when another Node install on the machine holds an older global sofar.sh
 
 ## Release [pending] — 0/1 done
 
 - [ ] 3.1 Merge the lanes, A/B against 0.42.0 on a real transcript, release 0.43.0
+
+Next action: Orchestrator: merge ql-doctor into quieter-layer
