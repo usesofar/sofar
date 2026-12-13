@@ -123,7 +123,12 @@ fn options_from(value: &Json) -> StatusOptions {
                         mentions: r
                             .get("mentions")
                             .and_then(Json::as_arr)
-                            .map(|m| m.iter().filter_map(Json::as_str).map(str::to_owned).collect())
+                            .map(|m| {
+                                m.iter()
+                                    .filter_map(Json::as_str)
+                                    .map(str::to_owned)
+                                    .collect()
+                            })
                             .unwrap_or_default(),
                     }
                 })

@@ -661,7 +661,9 @@ pub fn bearing_mask(texts: &[String], focus: &[String], on_files: &[bool]) -> Ve
             on_files.get(i).copied().unwrap_or(false)
                 || ts
                     .iter()
-                    .filter(|t| focus.contains(t) && df.get(t.as_str()).copied().unwrap_or(0) <= cap)
+                    .filter(|t| {
+                        focus.contains(t) && df.get(t.as_str()).copied().unwrap_or(0) <= cap
+                    })
                     .count()
                     >= BEARING_MIN_TERMS
         })
@@ -677,7 +679,9 @@ pub fn rule_bears_on_files(r: &crate::index_tier1::RepoRule, files: &[String]) -
     }
     if let Some(guard) = r.guard.as_deref().and_then(crate::guards::parse_guard)
         && guard.domain == crate::guards::GuardDomain::Path
-        && files.iter().any(|f| crate::guards::guard_matches(&guard, f))
+        && files
+            .iter()
+            .any(|f| crate::guards::guard_matches(&guard, f))
     {
         return true;
     }
@@ -715,7 +719,11 @@ pub fn scope_repo_memory(text: &str, focus: &[String], files: &[String]) -> (Str
             open = Some(vec![line]);
             bullet = true;
         } else if open.is_some()
-            && (!bullet || line.chars().next().is_some_and(crate::text::is_js_whitespace))
+            && (!bullet
+                || line
+                    .chars()
+                    .next()
+                    .is_some_and(crate::text::is_js_whitespace))
         {
             if let Some(o) = open.as_mut() {
                 o.push(line);
@@ -758,7 +766,11 @@ pub fn scope_repo_memory(text: &str, focus: &[String], files: &[String]) -> (Str
             out.extend(lines.iter().copied());
         }
     }
-    (out.join("\n"), bears.iter().filter(|b| **b).count(), entries.len())
+    (
+        out.join("\n"),
+        bears.iter().filter(|b| **b).count(),
+        entries.len(),
+    )
 }
 
 /// clipped); a budget drops whole entries after the first with a pointer.

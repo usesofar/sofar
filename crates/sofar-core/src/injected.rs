@@ -130,7 +130,8 @@ pub fn write_injected(layout: &Layout, session: &str, snapshot: &InjectionSnapsh
     if fs::create_dir_all(dir.join(INJECTED_DIR)).is_err() {
         return;
     }
-    let pair = |(a, b): &(String, String)| Json::Arr(vec![Json::Str(a.clone()), Json::Str(b.clone())]);
+    let pair =
+        |(a, b): &(String, String)| Json::Arr(vec![Json::Str(a.clone()), Json::Str(b.clone())]);
     let mut o = Object::with_capacity(6);
     o.insert("v", Json::Num(INJECTED_VERSION));
     o.insert("slug", Json::Str(snapshot.slug.clone()));
@@ -138,8 +139,14 @@ pub fn write_injected(layout: &Layout, session: &str, snapshot: &InjectionSnapsh
         "decisions",
         Json::Arr(snapshot.decisions.iter().cloned().map(Json::Str).collect()),
     );
-    o.insert("tasks", Json::Arr(snapshot.tasks.iter().map(pair).collect()));
-    o.insert("phases", Json::Arr(snapshot.phases.iter().map(pair).collect()));
+    o.insert(
+        "tasks",
+        Json::Arr(snapshot.tasks.iter().map(pair).collect()),
+    );
+    o.insert(
+        "phases",
+        Json::Arr(snapshot.phases.iter().map(pair).collect()),
+    );
     #[allow(clippy::cast_precision_loss, reason = "memory counts are small")]
     o.insert("memories", Json::Num(snapshot.memories as f64));
     let mut text = json::stringify(&Json::Obj(o));

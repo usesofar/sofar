@@ -722,7 +722,11 @@ pub fn handle_session_start(root: &Path, input: &str) -> CmdResult {
     if let Some(sid) = session_id
         && crate::told::told_lines_enabled()
     {
-        let told_git = if delta_rendered { None } else { git_for_told.as_ref() };
+        let told_git = if delta_rendered {
+            None
+        } else {
+            git_for_told.as_ref()
+        };
         seed_told(&layout, sid, &state, &status, told_git);
     }
     // The session's name (session-naming D1): the slug and the focus task the
