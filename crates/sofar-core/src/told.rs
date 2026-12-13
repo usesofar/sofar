@@ -131,7 +131,12 @@ fn read_asks(path: &std::path::Path) -> Vec<String> {
     }
     raw.get("asks")
         .and_then(Json::as_arr)
-        .map(|a| a.iter().filter_map(Json::as_str).map(str::to_owned).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(Json::as_str)
+                .map(str::to_owned)
+                .collect()
+        })
         .unwrap_or_default()
 }
 
