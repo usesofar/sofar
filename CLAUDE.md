@@ -110,13 +110,11 @@ Session loop:
   `sofar supersedes D<n> <D<m>|none>`. A note or summary is WHY:
   files, commands, test outcomes and commits are captured by hooks and
   derived, never restated.
-- BEFORE FINISHING: write back with ONE `sofar_end_session` call —
-  summary and next action, plus the session's `decisions` (each as
-  sofar_log_decision's arguments), `tasks` (status changes; a task the
-  plan lacks, with its `title`), `phases`, `memories` (operational
-  facts every later session needs: a release command, a failure mode and
-  its diagnosis, a convention) and `notes`. The Stop hook blocks sessions
-  that skip this.
+- BEFORE FINISHING: no call is needed. The Stop hook files the write-back
+  from your final reply: its first paragraph is the summary, a `Next:` line
+  the next action. Call `sofar_end_session` once, at wrap-up, only for what
+  a reply cannot carry: `decisions`, `tasks`, `phases`, `memories`
+  (facts every later session needs) and `notes`.
 <!-- /sofar:protocol -->
 
 ## Commit order

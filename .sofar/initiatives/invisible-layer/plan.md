@@ -8,4 +8,4 @@ Progress: 6/6 tasks done (100%)
 
 ## Invisible layer [done] — 6/6 done — its tasks in phases/P1.md
 
-Next action: Cut 0.42.0 with the invisible layer (operator runs `npm publish -w sofar.sh`), install it, then run `sofar init --refresh` here so this repo's hooks narrow and its CLAUDE.md takes V16.
+Next action: Use 0.42.0 for a few days, then compare real transcripts before and after the upgrade with scripts/ceiling-ab.mjs, and read `sofar status` sessions for weak derived next actions.
