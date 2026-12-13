@@ -100,6 +100,29 @@ const asksFile =
     return existsSync(file) ? readFileSync(file, 'utf8') : 'no asks file\n'
   }
 
+/**
+ * Waits (up to 10s) for a session's write-back to reach the log. The native
+ * core files a derived write-back through a detached CLI (invisible-layer
+ * 1.1), so the step after a quiet Stop waits for it, and the log's order is
+ * the same on both legs.
+ */
+const filed =
+  (session: string) =>
+  (m: Materialized): void => {
+    const needle = `"session":"${session}"`
+    const until = Date.now() + 10_000
+    const tick = new Int32Array(new SharedArrayBuffer(4))
+    while (Date.now() < until) {
+      const dir = join(m.root, '.sofar', 'initiatives')
+      const done = readdirSync(dir).some((slug) => {
+        const log = join(dir, slug, 'events.jsonl')
+        return existsSync(log) && readFileSync(log, 'utf8').split('\n').some((l) => l.includes(needle) && l.includes('"type":"session_ended"'))
+      })
+      if (done) return
+      Atomics.wait(tick, 0, 0, 20)
+    }
+  }
+
 const promptBuffer =
   (session: string) =>
   (m: Materialized): string => {
@@ -945,7 +968,13 @@ export const CASES: ConformanceCase[] = [
       s('an edit registers a second session, owing', ['event', 'post-tool'], edit('<ROOT>/src/module/file-3.ts', { session_id: 'sess-tool' })),
       s('SOFAR_WRITEBACK=tool: the block is not read, the hold names the tool', ['event', 'stop'], stop({ session_id: 'sess-tool', last_assistant_message: inlineReply(INLINE_OK) }), { env: { SOFAR_WRITEBACK: 'tool' } }),
       s('inline, no block: the hold asks for one', ['event', 'stop'], stop({ session_id: 'sess-tool', last_assistant_message: 'Done.' }), { env: { SOFAR_WRITEBACK: 'inline' } }),
-      s('a Cursor edit registers its chat', ['event', 'post-tool'], hook('postToolUse', { session_id: 'cursor-chat', conversation_id: 'cursor-chat', cursor_version: '2026.10.01-e373342', tool_name: 'Write', tool_input: { file_path: '<ROOT>/src/module/file-4.ts', content: 'x' }, tool_output: '' })),
+      // invisible-layer 1.1: the quiet Stop derives the write-back; a sign-off
+      // is never its next action, and an offer files as the step it offers.
+      s('an edit registers a third session', ['event', 'post-tool'], edit('<ROOT>/src/module/file-5.ts', { session_id: 'sess-quiet' })),
+      s('quiet default: an offer files as its step, the sign-off skipped', ['event', 'stop'], stop({ session_id: 'sess-quiet', last_assistant_message: 'Wired the parser.\n\nWant me to add the Cursor hooks too?\nLet me know if you need anything else!' }), { env: { SOFAR_STOP: undefined } }),
+      s('an edit registers a fourth session', ['event', 'post-tool'], edit('<ROOT>/src/module/file-6.ts', { session_id: 'sess-bye' }), { before: filed('sess-quiet') }),
+      s('quiet default: a reply that only signs off files the generic next action', ['event', 'stop'], stop({ session_id: 'sess-bye', last_assistant_message: 'Done.\n\nHope this helps!' }), { env: { SOFAR_STOP: undefined } }),
+      s('a Cursor edit registers its chat', ['event', 'post-tool'], hook('postToolUse', { session_id: 'cursor-chat', conversation_id: 'cursor-chat', cursor_version: '2026.10.01-e373342', tool_name: 'Write', tool_input: { file_path: '<ROOT>/src/module/file-4.ts', content: 'x' }, tool_output: '' }), { before: filed('sess-bye') }),
       s('Cursor sessionEnd files the block its transcript ends with', ['event', 'session-end'], end({ session_id: 'cursor-chat', conversation_id: 'cursor-chat', cursor_version: '2026.10.01-e373342', hook_event_name: 'sessionEnd', reason: 'completed', transcript_path: '<ROOT>/cursor-transcript.jsonl' }), {
         before: (m) => {
           const line = { role: 'assistant', message: { content: [{ type: 'text', text: inlineReply(INLINE_OK) }] } }

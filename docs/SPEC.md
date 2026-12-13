@@ -5849,7 +5849,13 @@ of model time), on top of about five model-written write-backs a session.
   boundary to 600 chars with `…`. The NEXT ACTION is the text after the last
   line that starts `Next`, `Next action(s)` or `Next step(s)` followed by `:`,
   `—`, `–` or `-` (or the line after one that ends there), else the last
-  non-empty line that is not the summary, cut to 300. With no reply text the
+  non-empty line that is not the summary, cut to 300. A SIGN-OFF is never the
+  next action: a line opening "Let me know", "Hope this/that/it helps",
+  "Feel free", "Happy to", "Glad to", "Anything else", "If you want/like/
+  need/prefer", "If that works/sounds", "Just say/tell me/ask", "Thanks",
+  "Thank you" or "Cheers" is passed over for the line above it. An OFFER
+  ("Want me to X?", "Do you want me to X?", "Would you like me to X?",
+  "Shall I X?") files as X; any other question is kept as asked. With no reply text the
   summary is `Edited <files>` from the captured activity, or `Session ended
   with no reply text to summarize`, and the next action `Resume from this
   summary`. A session that wrote back itself is never overwritten; a later

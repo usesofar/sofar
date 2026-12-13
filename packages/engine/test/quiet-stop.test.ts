@@ -89,6 +89,17 @@ describe('deriveWriteBack', () => {
     expect(deriveWriteBack('Done.\n\nNext, I looked at the logs.\nThe cache was cold.').next_action).toBe('The cache was cold.')
   })
 
+  it('never files a sign-off as the next action, and files an offer as its step', () => {
+    expect(deriveWriteBack('Wired the parser.\n\nRun `sofar init --refresh` next.\nLet me know if you need anything else!').next_action).toBe('Run `sofar init --refresh` next.')
+    expect(deriveWriteBack('Done.\n\nHope this helps!').next_action).toBe('Resume from this summary')
+    expect(deriveWriteBack('Done.\n\nWant me to add the Cursor hooks too?\nThanks!').next_action).toBe('add the Cursor hooks too')
+    expect(deriveWriteBack('Done.\n\nWould you like me to cut the release?').next_action).toBe('cut the release')
+    expect(deriveWriteBack('Done.\n\n→ Next: let me know which arm to keep\nShip 0.42.0.').next_action).toBe('Ship 0.42.0.')
+    // A real question is a step, kept as asked.
+    expect(deriveWriteBack('Done.\n\nShould I also migrate the Cursor hooks?').next_action).toBe('Should I also migrate the Cursor hooks?')
+    expect(deriveWriteBack('Done.\n\nIf you want, I can rerun the A/B.').next_action).toBe('Resume from this summary')
+  })
+
   it('falls back to the edits, then to a generic line, and never files an empty field', () => {
     expect(deriveWriteBack(null, ['src/a.ts', 'src/b.ts'])).toEqual({ summary: 'Edited src/a.ts, src/b.ts', next_action: 'Resume from this summary' })
     const bare = deriveWriteBack('   ')

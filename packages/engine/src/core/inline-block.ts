@@ -89,11 +89,30 @@ function clip(text: string, max: number): string {
 const NEXT_LINE = /^next(?:\s+(?:actions?|steps?))?\s*(?:[:—–-]\s*(.*)|$)/i
 
 /**
+ * A closing line that only signs off: "Let me know…", "Hope this helps",
+ * "Feel free…", "Happy to…", "Anything else?", "If you want…", "Thanks".
+ * It never names a next step, so it is never filed as one.
+ */
+const SIGN_OFF =
+  /^(?:let me know\b|(?:i )?hope (?:this|that|it) helps\b|feel free\b|(?:i'm |i am )?happy to\b|(?:i'm |i am )?glad to\b|anything else\b|if you(?:'d| would)? (?:want|like|need|prefer)\b|if (?:that|this) (?:works|sounds)\b|just (?:say|tell me|ask)\b|(?:thanks|thank you)\b|cheers\b)/i
+
+/** An offer to do one thing — "Want me to X?", "Would you like me to X?", "Shall I X?" — names X as the step. */
+const OFFER = /^(?:(?:do you )?want me to|would you like me to|shall i)\s+(.+?)[?.!]*$/i
+
+/** The next step a line names, or null for a line that only signs off. */
+function stepOf(line: string): string | null {
+  if (SIGN_OFF.test(line)) return null
+  const offer = OFFER.exec(line)
+  return offer === null ? line : offer[1]!.trim()
+}
+
+/**
  * The write-back a final reply implies (invisible-layer 1.1): its first
  * paragraph is the summary, and its next action is the line that names one
- * (`→ Next: …`, `Next action: …`) or, with none, its last line. Fenced code
- * is never read. With no reply text, the session's own edits say what it
- * did. Pure: the same reply derives the same write-back on every engine.
+ * (`→ Next: …`, `Next action: …`) or, with none, its last line that is not a
+ * sign-off (an offer, "Want me to X?", files as X). Fenced code is never
+ * read. With no reply text, the session's own edits say what it did. Pure:
+ * the same reply derives the same write-back on every engine.
  */
 export function deriveWriteBack(reply: string | null, files: readonly string[] = []): DerivedWriteBack {
   const lines: string[] = []
@@ -117,9 +136,12 @@ export function deriveWriteBack(reply: string | null, files: readonly string[] =
   for (let i = plain.length - 1; i >= 0 && next === ''; i--) {
     const m = NEXT_LINE.exec(plain[i]!)
     if (m === null) continue
-    next = (m[1] ?? '').trim() || (plain.slice(i + 1).find((l) => l.length > 0) ?? '')
+    next = stepOf((m[1] ?? '').trim() || (plain.slice(i + 1).find((l) => l.length > 0) ?? '')) ?? ''
   }
-  if (next === '') next = [...plain].reverse().find((l) => l.length > 0 && l !== summary) ?? ''
+  for (let i = plain.length - 1; i >= 0 && next === ''; i--) {
+    if (plain[i]!.length === 0 || plain[i] === summary) continue
+    next = stepOf(plain[i]!) ?? ''
+  }
   const edited = files.filter((f) => !f.startsWith('…'))
   if (summary === '') summary = edited.length > 0 ? `Edited ${edited.slice(0, 5).join(', ')}${edited.length > 5 ? ` and ${edited.length - 5} more` : ''}` : 'Session ended with no reply text to summarize'
   if (next === '') next = 'Resume from this summary'

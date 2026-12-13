@@ -63,7 +63,45 @@ exit: 2
 Write back to the sofar record before finishing: end your reply with a ```sofar block — {"summary":"…","next_action":"…"} plus any tasks, decisions, memories, notes — or call sofar_end_session.
 Then end on one line restating your answer: it is what the operator reads last.
 
-## step 7: a Cursor edit registers its chat
+## step 7: an edit registers a third session
+argv: ["event","post-tool"]
+stdin: {"session_id":"sess-quiet","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>","hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{"file_path":"<ROOT>/src/module/file-5.ts","old_string":"a","new_string":"b"},"tool_response":{}}
+exit: 0
+--- stdout
+(empty)
+--- stderr
+(empty)
+
+## step 8: quiet default: an offer files as its step, the sign-off skipped
+argv: ["event","stop"]
+stdin: {"session_id":"sess-quiet","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>","hook_event_name":"Stop","stop_hook_active":false,"last_assistant_message":"Wired the parser.\n\nWant me to add the Cursor hooks too?\nLet me know if you need anything else!"}
+env: {}
+exit: 0
+--- stdout
+(empty)
+--- stderr
+(empty)
+
+## step 9: an edit registers a fourth session
+argv: ["event","post-tool"]
+stdin: {"session_id":"sess-bye","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>","hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{"file_path":"<ROOT>/src/module/file-6.ts","old_string":"a","new_string":"b"},"tool_response":{}}
+exit: 0
+--- stdout
+(empty)
+--- stderr
+(empty)
+
+## step 10: quiet default: a reply that only signs off files the generic next action
+argv: ["event","stop"]
+stdin: {"session_id":"sess-bye","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>","hook_event_name":"Stop","stop_hook_active":false,"last_assistant_message":"Done.\n\nHope this helps!"}
+env: {}
+exit: 0
+--- stdout
+(empty)
+--- stderr
+(empty)
+
+## step 11: a Cursor edit registers its chat
 argv: ["event","post-tool"]
 stdin: {"session_id":"cursor-chat","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>","hook_event_name":"postToolUse","conversation_id":"cursor-chat","cursor_version":"2026.10.01-e373342","tool_name":"Write","tool_input":{"file_path":"<ROOT>/src/module/file-4.ts","content":"x"},"tool_output":""}
 exit: 0
@@ -72,7 +110,7 @@ exit: 0
 --- stderr
 (empty)
 
-## step 8: Cursor sessionEnd files the block its transcript ends with
+## step 12: Cursor sessionEnd files the block its transcript ends with
 argv: ["event","session-end"]
 stdin: {"session_id":"cursor-chat","transcript_path":"<ROOT>/cursor-transcript.jsonl","cwd":"<ROOT>","hook_event_name":"sessionEnd","reason":"completed","conversation_id":"cursor-chat","cursor_version":"2026.10.01-e373342"}
 exit: 0
@@ -122,13 +160,19 @@ D4·<SFX> — <DATE>
 chose: the reply carries the write-back
 over: a tool call
 because: no round trip
-=== .sofar/initiatives/baseline/events.jsonl (appended 2978 bytes after 4613 unchanged)
+=== .sofar/initiatives/baseline/events.jsonl (appended 4438 bytes after 4613 unchanged)
 {"v":1,"id":"<ULID>","ts":"<TS>","initiative":"baseline","session":"sess-open","source":"claude-code","actor":"agent","user":"conformance@example.invalid","type":"decision_logged","payload":{"because":"no round trip","chose":"the reply carries the write-back","over":"a tool call"}}
 {"v":1,"id":"<ULID>","ts":"<TS>","initiative":"baseline","session":"sess-open","source":"claude-code","actor":"agent","user":"conformance@example.invalid","type":"memory_promoted","payload":{"text":"The write-back is the last block of the final reply."}}
 {"v":1,"id":"<ULID>","ts":"<TS>","initiative":"baseline","session":"sess-open","source":"claude-code","actor":"agent","user":"conformance@example.invalid","type":"note_added","payload":{"text":"Filed by the Stop hook."}}
 {"v":1,"id":"<ULID>","ts":"<TS>","initiative":"baseline","session":"sess-open","source":"claude-code","actor":"agent","user":"conformance@example.invalid","type":"session_ended","payload":{"next_action":"Carry on from the record.","session_id":"sess-open","summary":"Filed from the reply."}}
 {"v":1,"id":"<ULID>","ts":"<TS>","initiative":"baseline","session":"sess-tool","source":"hook","actor":"agent","user":"conformance@example.invalid","type":"session_started","payload":{"tool":"claude-code"}}
 {"v":1,"id":"<ULID>","ts":"<TS>","initiative":"baseline","session":"sess-tool","source":"hook","actor":"agent","user":"conformance@example.invalid","type":"file_touched","payload":{"ok":true,"op":"edit","path":"<ROOT>/src/module/file-3.ts"}}
+{"v":1,"id":"<ULID>","ts":"<TS>","initiative":"baseline","session":"sess-quiet","source":"hook","actor":"agent","user":"conformance@example.invalid","type":"session_started","payload":{"tool":"claude-code"}}
+{"v":1,"id":"<ULID>","ts":"<TS>","initiative":"baseline","session":"sess-quiet","source":"hook","actor":"agent","user":"conformance@example.invalid","type":"file_touched","payload":{"ok":true,"op":"edit","path":"<ROOT>/src/module/file-5.ts"}}
+{"v":1,"id":"<ULID>","ts":"<TS>","initiative":"baseline","session":"sess-quiet","source":"claude-code","actor":"agent","user":"conformance@example.invalid","type":"session_ended","payload":{"next_action":"add the Cursor hooks too","session_id":"sess-quiet","summary":"Wired the parser."}}
+{"v":1,"id":"<ULID>","ts":"<TS>","initiative":"baseline","session":"sess-bye","source":"hook","actor":"agent","user":"conformance@example.invalid","type":"session_started","payload":{"tool":"claude-code"}}
+{"v":1,"id":"<ULID>","ts":"<TS>","initiative":"baseline","session":"sess-bye","source":"hook","actor":"agent","user":"conformance@example.invalid","type":"file_touched","payload":{"ok":true,"op":"edit","path":"<ROOT>/src/module/file-6.ts"}}
+{"v":1,"id":"<ULID>","ts":"<TS>","initiative":"baseline","session":"sess-bye","source":"claude-code","actor":"agent","user":"conformance@example.invalid","type":"session_ended","payload":{"next_action":"Resume from this summary","session_id":"sess-bye","summary":"Done."}}
 {"v":1,"id":"<ULID>","ts":"<TS>","initiative":"baseline","session":"cursor-chat","source":"hook","actor":"agent","user":"conformance@example.invalid","type":"session_started","payload":{"tool":"cursor"}}
 {"v":1,"id":"<ULID>","ts":"<TS>","initiative":"baseline","session":"cursor-chat","source":"hook","actor":"agent","user":"conformance@example.invalid","type":"file_touched","payload":{"ok":true,"op":"write","path":"<ROOT>/src/module/file-4.ts"}}
 {"v":1,"id":"<ULID>","ts":"<TS>","initiative":"baseline","session":"cursor-chat","source":"cli","actor":"agent","user":"conformance@example.invalid","type":"decision_logged","payload":{"because":"no round trip","chose":"the reply carries the write-back","over":"a tool call"}}
@@ -207,6 +251,30 @@ Carry on from the record.
 - Files:
   - <ROOT>/src/module/file-4.ts
 - Commands run: 0
+=== .sofar/initiatives/baseline/sessions/sess-bye.md (added, 415 bytes)
+<!-- generated by sofar — do not hand-edit; truth lives in events.jsonl -->
+
+# Session sess-bye
+
+- Initiative: baseline
+- Tool: claude-code
+- Started: <TS>
+- Ended: <TS>
+
+## Summary
+
+Done.
+
+## Next action
+
+Resume from this summary
+
+## Activity (derived from mechanical events)
+
+- Derived: 1 file (<ROOT>/src/module/file-6.ts), unverified since last edit
+- Files:
+  - <ROOT>/src/module/file-6.ts
+- Commands run: 0
 === .sofar/initiatives/baseline/sessions/sess-done.md (added, 469 bytes)
 <!-- generated by sofar — do not hand-edit; truth lives in events.jsonl -->
 
@@ -260,6 +328,30 @@ Carry on from the record.
   - src/module/file-3.ts
   - src/module/file-4.ts
 - Commands run: 1
+=== .sofar/initiatives/baseline/sessions/sess-quiet.md (added, 429 bytes)
+<!-- generated by sofar — do not hand-edit; truth lives in events.jsonl -->
+
+# Session sess-quiet
+
+- Initiative: baseline
+- Tool: claude-code
+- Started: <TS>
+- Ended: <TS>
+
+## Summary
+
+Wired the parser.
+
+## Next action
+
+add the Cursor hooks too
+
+## Activity (derived from mechanical events)
+
+- Derived: 1 file (<ROOT>/src/module/file-5.ts), unverified since last edit
+- Files:
+  - <ROOT>/src/module/file-5.ts
+- Commands run: 0
 === .sofar/initiatives/baseline/sessions/sess-tool.md (added, 476 bytes)
 <!-- generated by sofar — do not hand-edit; truth lives in events.jsonl -->
 
