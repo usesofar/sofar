@@ -58,6 +58,7 @@ import {
   type TailwindV4Detection,
 } from './scanners'
 import { CORE_PACKAGE, resolveCore, type ResolvedCore } from './core'
+import { staleInstallFindings, type InstallProbe } from './stale-installs'
 import type { StateEnv } from '../core/state-dir'
 import {
   appendWiringEntry,
@@ -166,6 +167,8 @@ export interface DoctorOptions {
    * choice is read from. `env` overrides the state dir — tests only.
    */
   journal?: { argv: readonly string[]; cwd: string; tty: boolean; env?: StateEnv; now?: () => string }
+  /** Where the other-installs scan looks (quieter-layer 2.5) — tests only; production reads PATH, HOME and the running cli.js. */
+  installs?: InstallProbe
 }
 
 /** Progress channel for the tree-scan spinner — injectable for tests. */
@@ -231,6 +234,7 @@ export const CHECKS = {
   'attribution': { tier: 'now', title: 'commits are attributed to their initiative', explain: 'The prepare-commit-msg hook stamps each commit with the session and initiative that made it. It fails silently, so doctor asks the recent history instead: if none of the last 20 commits carries a trailer, the hook is not working.' },
   'gitattributes': { tier: 'now', title: 'generated sofar paths merge clean', explain: 'events.jsonl merges with merge=union and the projections are marked generated. Without those attributes a merge leaves them conflicted. `sofar init` appends the missing lines and never edits yours.' },
   'hot-path': { tier: 'now', title: 'which engine runs the hooks', explain: 'Hooks run on the native core when one is installed, else on TypeScript under node (~2 ms against ~30 ms). npm 12 skips install scripts unless allowed, leaving the JavaScript stub: run `npm config set allow-scripts=sofar.sh --location=user` and reinstall.' },
+  'other-installs': { tier: 'now', title: 'no older global sofar.sh elsewhere on this machine', explain: 'Two Node installs (fnm, nvm, volta, asdf, mise, Homebrew) can each hold a global sofar.sh, and a hook runs whichever one its PATH or a ~/.local/bin link reaches, not the one you upgraded. An older copy there runs the old engine on every hook, silently. Doctor reads package.json at the layouts npm and those managers use (no network, no npm) and names each install older than the running one, how hooks reach it, and the command that brings it up to date; `npm rm -g --prefix <prefix> sofar.sh` removes it instead.' },
   'log-readable': { tier: 'now', title: 'every initiative log can be read', explain: 'A log that cannot be read at all hides the whole record from every surface. Check the file\'s permissions and that it is a regular file.' },
   'fold-warnings': { tier: 'history', title: 'fold warnings in a log', explain: 'Corrupt or unknown lines, duplicate registrations and stub sessions are skipped with a warning during fold and never rewritten (the log is append-only). They are history: nothing can repair them, and the fold already tolerates them.' },
   'stub-sessions': { tier: 'history', title: 'sessions that ended without starting', explain: 'A hook or agent wrote back for a session that never registered. History: the session is over.' },
@@ -440,7 +444,7 @@ function auditJournal(rootDir: string, wired: readonly AgentId[], findings: Find
   }
 }
 
-function auditWiring(rootDir: string, userHome: string | undefined, journalEnv?: StateEnv): Section {
+function auditWiring(rootDir: string, userHome: string | undefined, journalEnv?: StateEnv, installs: InstallProbe = {}): Section {
   const findings: Finding[] = []
 
   // Per agent (r1-fixes 7.1, D36): a repo is checked only for the agents it is
@@ -656,6 +660,7 @@ function auditWiring(rootDir: string, userHome: string | undefined, journalEnv?:
   auditAttribution(rootDir, findings)
   auditGitattributes(rootDir, findings)
   auditCore(findings)
+  for (const f of staleInstallFindings({ ...installs, currentVersion: CURRENT_VERSION })) findings.push({ id: 'other-installs', ...f })
 
   return { title: 'Wiring integrity', findings }
 }
@@ -1863,7 +1868,7 @@ export function runDoctor(
     : new Map<string, number>()
   const writes: WiringFile[] = []
   const sections = [
-    auditWiring(rootDir, options.home, options.journal?.env),
+    auditWiring(rootDir, options.home, options.journal?.env, options.installs ?? { selfPath: fileURLToPath(import.meta.url) }),
     auditRecords(folded),
     auditLifecycle(rootDir, folded),
     auditSplitSessions(folded, abandoned),
