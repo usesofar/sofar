@@ -91,10 +91,12 @@ import {
   readNoticesEnabled,
   readTold,
   renderedEntryIds,
+  REPEAT_FRAGMENT,
   setFragment,
   takeAsks,
   toldKey,
   toldLinesEnabled,
+  unrepeated,
   updateTold,
 } from '../core/told'
 import { BOUND_TOLD, boundLine, cursorDebtEnabled, debtNoteHead, debtNoteText } from '../core/cursor-debt'
@@ -1152,10 +1154,15 @@ function seedTold(
   updateTold(sofarDir, session, renderedEntryIds(state, status).map(entryToldKey), git === null ? [] : [[PUSH_FRAGMENT, pushEpoch(git)]])
 }
 
-/** The push-state fragment and its epoch: branch, HEAD and the origin tip (r4-fixes A4). */
+/**
+ * The push-state fragment and its epoch (r4-fixes A4): branch, whether HEAD is
+ * the origin tip, and that tip. HEAD itself is out (quieter-layer 2.4): a
+ * commit of this session's own moved it and re-told a line saying what the
+ * session had just done.
+ */
 export const PUSH_FRAGMENT = 'push'
 function pushEpoch(git: NonNullable<ReturnType<typeof readGitState>>): string {
-  return `${git.branch}@${git.head}:${git.upstream ?? '-'}`
+  return `${git.branch}:${git.synced ? '=' : '>'}${git.upstream ?? '-'}`
 }
 /** The debt nudge's fragment (r4-fixes A4). */
 export const DEBT_FRAGMENT = 'debt'
@@ -2926,17 +2933,20 @@ function scopeNotice(
 
     const ordered = orderNotices(notices, slug, storedRelevance(sofarDir, index, notices))
     const rendered = ordered.slice(0, SCOPE_DECISIONS_MAX).map((n) => scopeNoticeLine(n, slug))
-    // The budget counts the overflow line too. A decision that does not fit
-    // joins the count rather than being cut, and the first line always renders
-    // whole: a rule is never clipped (drift-hardening D2).
+    // A decision that does not fit the budget is left untold rather than cut,
+    // and the first line always renders whole: a rule is never clipped
+    // (drift-hardening D2). What is left untold is not counted on a line of
+    // its own (quieter-layer 2.3): `sofar find <path>` lists every decision
+    // and memory that guards or names the path, uncapped.
+    // The count line's length stays reserved: a notice tells the lines it told
+    // before the line went, never more (quieter-layer 2.3).
     let kept = rendered.length
     const lengthOf = (k: number): number => {
-      const over = overflowLine(ordered.slice(k))
+      const over = overflowReserve(ordered.slice(k))
       return rendered.slice(0, k).reduce((sum, line) => sum + line.length + 1, 0) + (over === null ? 0 : over.length)
     }
     while (kept > 1 && lengthOf(kept) > SCOPE_NOTICE_BUDGET) kept -= 1
-    const over = overflowLine(ordered.slice(kept))
-    const lines = over === null ? rendered.slice(0, kept) : [...rendered.slice(0, kept), over]
+    const lines = rendered.slice(0, kept)
     if (fragments) {
       for (const n of ordered.slice(0, kept)) {
         if (n.domain === 'path') tell.push(entryToldKey(noticeEntry(n).id), pointToldKey(noticeEntry(n).id))
@@ -2965,8 +2975,12 @@ function scopeNotice(
   }
 }
 
-/** The one line for what did not render, or null when everything did. */
-function overflowLine(dropped: readonly ScopeNotice[]): string | null {
+/**
+ * The line that once counted what did not render (r4-fixes), or null when
+ * everything did. It is no longer printed (quieter-layer 2.3), but its length
+ * stays reserved in the budget, so a notice tells the same lines it did.
+ */
+function overflowReserve(dropped: readonly ScopeNotice[]): string | null {
   if (dropped.length === 0) return null
   const first = dropped[0]!
   const where = [...new Set(dropped.map((n) => noticeEntry(n).initiative))].join(', ')
@@ -3533,6 +3547,12 @@ export function handleUserPrompt(rootDir: string, input: string, declared?: Hook
     // sibling finished), then state (where the repo stands), then the nudge
     // (what to do about it). The conflict line leads because it is the only
     // one about work still in motion — the rest report settled facts.
+    // The told set, read once for every told-once line this prompt renders;
+    // the epochs it moves are written once, below.
+    const toldLines = toldLinesEnabled()
+    const toldNow = toldLines ? readTold(ctx.sofarDir, sessionId) : new Set<string>()
+    const moved: Array<[string, string | null]> = []
+
     const lines: string[] = []
     const mine = myFileConflicts(state, sessionId)
     const conflict = fileConflictLine(mine, sessionId)
@@ -3563,6 +3583,15 @@ export function handleUserPrompt(rootDir: string, input: string, declared?: Hook
     // constraint, and it is the surface the mechanical tier actually reaches
     // an agent through — a Stop-only warning would arrive after the fact
     // (D3), and a non-blocking Stop exit is not fed back to the model at all.
+    const guards = guardViolationLines(sessionGuardViolations(state, sessionId, me.ended), rootDir, state.decisions)
+    const wrap = parallelWrapLine(state, sessionId)
+    // Standing state, told when it changes (quieter-layer 2.4): a line the
+    // previous prompt printed word for word stays silent while it holds.
+    const standing = unrepeated(toldLines ? toldNow : null, [...guards, ...lines, ...(wrap === null ? [] : [wrap])])
+    if (toldLines && standing.epoch !== fragmentEpoch(toldNow, REPEAT_FRAGMENT)) moved.push([REPEAT_FRAGMENT, standing.epoch])
+    const fresh = new Set(standing.fresh)
+    const keepFresh = (l: string): boolean => fresh.has(l)
+    lines.splice(0, lines.length, ...lines.filter(keepFresh))
     // Between the crossed rules and the live hazard (r1-fixes 3.3, D16): a
     // guard says work already done crossed a rule; this says the intent just
     // typed was ruled out before. Both are about the record's constraints,
@@ -3571,10 +3600,9 @@ export function handleUserPrompt(rootDir: string, input: string, declared?: Hook
     // `SOFAR_LESSONS=off` is the ablation switch (D18): round 2 prices the
     // line's tokens on their own, and a lever must be separable to be priced.
     if (cue !== null && lessonsEnabled()) lines.unshift(...lessonLines(promptLessons(ctx.sofarDir, state, slug, sessionId, cue)))
-    lines.unshift(...guardViolationLines(sessionGuardViolations(state, sessionId, me.ended), rootDir, state.decisions))
+    lines.unshift(...guards.filter(keepFresh))
 
-    const wrap = parallelWrapLine(state, sessionId)
-    if (wrap !== null) lines.push(wrap)
+    if (wrap !== null && keepFresh(wrap)) lines.push(wrap)
 
     // News too, of the run driving this initiative (drive-visibility 3.2).
     const drive = driveLine(rootDir, state, me)
@@ -3601,11 +3629,8 @@ export function handleUserPrompt(rootDir: string, input: string, declared?: Hook
     lines.push(...landedNotice(rootDir, ctx.sofarDir, slug, sessionId, git))
 
     // Told once per push epoch (r4-fixes A4): the line says something only
-    // when HEAD or the origin tip moved since this context last heard it. The
-    // epochs this prompt moves are written once, below.
-    const toldLines = toldLinesEnabled()
-    const toldNow = toldLines ? readTold(ctx.sofarDir, sessionId) : new Set<string>()
-    const moved: Array<[string, string | null]> = []
+    // when the push state or the origin tip moved since this context last
+    // heard it — not when this session commits (quieter-layer 2.4).
     const gitLine = gitStateLine(git)
     if (gitLine !== null && git !== null) {
       if (!toldLines) lines.push(gitLine)

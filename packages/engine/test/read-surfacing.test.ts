@@ -215,7 +215,7 @@ describe('2.1 only decisions in force speak', () => {
 })
 
 describe('2.1 order and cap', () => {
-  it('guard, then ruled, then unruled; a deeper tail, then the newest; the rest on one line', () => {
+  it('guard, then ruled, then unruled; a deeper tail, then the newest; the rest untold', () => {
     const f = fx()
     decide(f.root, 'alpha', { chose: 'shallow fold.ts, newer' }, T1)
     decide(f.root, 'alpha', { chose: 'deep core/fold.ts, older' }, T0)
@@ -223,24 +223,24 @@ describe('2.1 order and cap', () => {
     decide(f.root, 'gamma', { chose: 'c', rule: 'Guarded.', guard: 'path:src/**' })
 
     const lines = read(f.root, 'S', 'src/core/fold.ts').split('\n')
-    expect(lines).toHaveLength(4)
+    // No overflow line (quieter-layer 2.3): `sofar find` lists the fourth.
+    expect(lines).toHaveLength(3)
     expect(lines[0]).toContain('is governed by [gamma D1]')
     expect(lines[1]).toContain('[beta D1] names src/core/fold.ts. Its standing rule')
     expect(lines[2]).toContain('[alpha D2] 2026-09-01 names src/core/fold.ts: chose deep')
-    expect(lines[3]).toBe('sofar: …and 1 more decision(s) on src/core/fold.ts (in alpha) — sofar find src/core/fold.ts.')
   })
 
-  it('the first line renders whole past the budget; the next goes to the overflow line', () => {
+  it('the first line renders whole past the budget; the next is left untold', () => {
     const f = fx()
     const long = `Never touch src/a.ts ${'x'.repeat(SCOPE_NOTICE_BUDGET)}.`
     decide(f.root, 'alpha', { chose: 'c', rule: long })
     decide(f.root, 'beta', { chose: 'split src/a.ts' })
     const lines = read(f.root, 'S', 'src/a.ts').split('\n')
     expect(lines[0]).toContain(`"${long}"`)
-    expect(lines[1]).toBe('sofar: …and 1 more decision(s) on src/a.ts (in beta) — sofar find src/a.ts.')
+    expect(lines).toHaveLength(1)
   })
 
-  it('the budget counts the overflow line: the whole notice stays within it', () => {
+  it('the whole notice stays within the budget', () => {
     const f = fx()
     const rule = (tag: string): string => `Keep src/a.ts ${tag} ${'y'.repeat(560)}.`
     decide(f.root, 'alpha', { chose: 'c', rule: rule('A') }, T0)
@@ -249,9 +249,9 @@ describe('2.1 order and cap', () => {
     const out = read(f.root, 'S', 'src/a.ts')
     expect(out.length).toBeLessThanOrEqual(SCOPE_NOTICE_BUDGET)
     const lines = out.split('\n')
-    expect(lines).toHaveLength(3)
-    // Newest first among mentions, so the oldest is the one that joins the count.
-    expect(lines[2]).toBe('sofar: …and 1 more decision(s) on src/a.ts (in alpha) — sofar find src/a.ts.')
+    expect(lines).toHaveLength(2)
+    // Newest first among mentions, so the oldest is the one left untold.
+    expect(out).not.toContain('[alpha D1]')
   })
 
   it('a call with several subjects tells each decision once', () => {
@@ -264,10 +264,10 @@ describe('2.1 order and cap', () => {
 })
 
 describe('2.1 told once', () => {
-  it('a second read of the same file is silent, overflow included', () => {
+  it('a second read of the same file is silent, the untold included', () => {
     const f = fx()
     for (const slug of ['a', 'b', 'c', 'd']) decide(f.root, slug, { chose: 'about src/a.ts' })
-    expect(read(f.root, 'S', 'src/a.ts').split('\n')).toHaveLength(4)
+    expect(read(f.root, 'S', 'src/a.ts').split('\n')).toHaveLength(3)
     expect(read(f.root, 'S', 'src/a.ts')).toBe('')
   })
 
@@ -405,7 +405,7 @@ describe('2.1 stored relevance ranks within a tier (typed-judge D10)', () => {
     expect(lines[0]).toContain('[gamma D1]')
     expect(lines[1]).toContain('[delta D1]')
     expect(lines[2]).toContain('[beta D1]')
-    expect(lines[3]).toBe('sofar: …and 1 more decision(s) on src/a.ts (in alpha) — sofar find src/a.ts.')
+    expect(lines).toHaveLength(3)
   })
 
   it('without rows the deterministic order stands', () => {

@@ -356,7 +356,7 @@ describe('3.2 commands', () => {
 })
 
 describe('3.2 more rules than the line can carry', () => {
-  it('names where the dropped ones live — doctor audits one initiative, these span several', () => {
+  it('leaves the rest untold, with no overflow line (quieter-layer 2.3) — `sofar find` lists them', () => {
     const f = fx()
     rule(f.root, 'alpha', { rule: 'A', guard: 'path:**/*.ts' })
     rule(f.root, 'beta', { rule: 'B', guard: 'path:**/*.ts' })
@@ -364,8 +364,8 @@ describe('3.2 more rules than the line can carry', () => {
     rule(f.root, 'delta', { rule: 'D', guard: 'path:**/*.ts' })
 
     const lines = context(edit(f.root, 'S', join(f.root, 'a.ts'))).split('\n')
-    expect(lines).toHaveLength(4)
-    expect(lines[3]).toBe('sofar: …and 1 more decision(s) on a.ts (in gamma) — sofar find a.ts.')
+    expect(lines).toHaveLength(3)
+    expect(lines.join('\n')).not.toContain('…and')
   })
 
   it('drops THIS record’s rule first — the digest already carries it verbatim', () => {
@@ -380,7 +380,7 @@ describe('3.2 more rules than the line can carry', () => {
     expect(out).toContain('THEIRS-B')
     expect(out).toContain('THEIRS-C')
     expect(out).not.toContain('"MINE"')
-    expect(out).toContain('1 more decision(s) on a.ts (in demo)')
+    expect(out).not.toContain('more decision(s)')
   })
 })
 

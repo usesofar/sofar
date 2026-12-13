@@ -361,6 +361,18 @@ describe('2.2 the cross-initiative line on UserPromptSubmit', () => {
     writeFileSync(join(dir, 'meta.json'), 'not json at all')
 
     expect(prompt(f.root, 'A')).toContain(CROSS_MARK)
+    // The repaired index answers too. The told set goes first: an unchanged
+    // line is told once (quieter-layer 2.4), and this asks the index, not it.
+    rmSync(join(dir, 'told'), { recursive: true, force: true })
+    expect(prompt(f.root, 'A')).toContain(CROSS_MARK)
+  })
+
+  it('an unchanged line is told once, and again when it clears and returns (quieter-layer 2.4)', () => {
+    const f = acrossTheBoundary()
+    expect(prompt(f.root, 'A')).toContain(CROSS_MARK)
+    expect(prompt(f.root, 'A')).not.toContain(CROSS_MARK)
+    // Clearing the told set (compaction, /clear) tells it afresh.
+    rmSync(join(indexDir(join(f.root, '.sofar')), 'told'), { recursive: true, force: true })
     expect(prompt(f.root, 'A')).toContain(CROSS_MARK)
   })
 

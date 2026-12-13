@@ -843,6 +843,38 @@ Paths (3 recorded):
   /Users/jins/IO/harness/packages/engine/src/core/fold.ts
   /Users/jins/IO/sofar/packages/engine/src/core/fold.ts
 
+Guarding or naming it (10):
+  phase-lifecycle D2·bjk5  2026-08-13
+      rule: "Never derive phase status from task status — not in the fold, not as a side effect of a …
+      guards it (guard: path:**/core/fold.ts,**/core/closeout.ts) · event 01KZXQ7VRN84754X38XK6Z9G1F
+  architecture-map D1·msya  2026-08-08
+      rule: "Every module added under packages/*/src must get a line in docs/ARCHITECTURE.md in the s…
+      guards it (guard: path:packages/engine/src/**,packages/schema/src/**) · event 01KZH8N5K4938TAV50H4F8XK5Y
+  initiative-supersession D1·8vv7  2026-09-11
+      rule: "Supersession is recorded ONLY as `successor` on the predecessor's superseded status even…
+      names it · event 01M27J2FH7DQZK23CPAVZZR29P
+  commit-attribution D18·fa3a  2026-08-13
+      rule: "Every new event type must have its drift class DECIDED in the same change that adds it —…
+      names it · event 01KZXDC0ND10H18A90ZJG6VG4M
+  digest-signal M1  2026-08-30
+      ADDING AN EVENT TYPE — the eight touch points, in order. Derived empirically from commit bacbb8…
+      names it (repo memory) · event 01M18KBJARJ0FBZK5KFWTRZ11N
+  record-index M3  2026-08-09
+      A literal NUL byte in a source file makes grep and `file` treat the whole file as binary, and g…
+      names it (repo memory) · event 01KZJPTM3HG5BMQKVPNZ55WR5J
+  record-index M1  2026-08-08
+      packages/engine/src/core/fold.ts contains literal NUL bytes (line ~742, `${index}\0${session}\0…
+      names it (repo memory) · event 01KZH4E90T9WS1NXJFQAGJPMYH
+  peer-messaging M1  2026-08-08
+      grep SILENTLY MISSES packages/engine/src/core/fold.ts — the most-searched file in the repo. `fi…
+      names it (repo memory) · event 01KZGPB0GPE554K1FYXXYQAGK1
+  record-graph D11·7ser  2026-08-03
+      chose GO on consolidation, implemented by putting the shared primitive BELOW both readers: core…
+      names it · event 01KZ43ZSBFTQASVTTHBBSM0S5F
+  harness-build D44·fba2  2026-07-07
+      chose BD44: Derived resume fallback — fold aggregates per-session activity from mechanical even…
+      names it · event 01KWY3CT9Z2DHC9AVB3F0J7Z01
+
 (adjacency the record can prove — offered as worth reading, never as a rule about this work)
 
 Initiatives (26):
@@ -1123,6 +1155,38 @@ Paths (3 recorded):
   /Users/jins/IO/harness-staleness/packages/engine/src/core/fold.ts
   /Users/jins/IO/harness/packages/engine/src/core/fold.ts
   /Users/jins/IO/sofar/packages/engine/src/core/fold.ts
+
+Guarding or naming it (10):
+  phase-lifecycle D2·bjk5  2026-08-13
+      rule: "Never derive phase status from task status — not in the fold, not as a side effect of a …
+      guards it (guard: path:**/core/fold.ts,**/core/closeout.ts) · event 01KZXQ7VRN84754X38XK6Z9G1F
+  architecture-map D1·msya  2026-08-08
+      rule: "Every module added under packages/*/src must get a line in docs/ARCHITECTURE.md in the s…
+      guards it (guard: path:packages/engine/src/**,packages/schema/src/**) · event 01KZH8N5K4938TAV50H4F8XK5Y
+  initiative-supersession D1·8vv7  2026-09-11
+      rule: "Supersession is recorded ONLY as `successor` on the predecessor's superseded status even…
+      names it · event 01M27J2FH7DQZK23CPAVZZR29P
+  commit-attribution D18·fa3a  2026-08-13
+      rule: "Every new event type must have its drift class DECIDED in the same change that adds it —…
+      names it · event 01KZXDC0ND10H18A90ZJG6VG4M
+  digest-signal M1  2026-08-30
+      ADDING AN EVENT TYPE — the eight touch points, in order. Derived empirically from commit bacbb8…
+      names it (repo memory) · event 01M18KBJARJ0FBZK5KFWTRZ11N
+  record-index M3  2026-08-09
+      A literal NUL byte in a source file makes grep and `file` treat the whole file as binary, and g…
+      names it (repo memory) · event 01KZJPTM3HG5BMQKVPNZ55WR5J
+  record-index M1  2026-08-08
+      packages/engine/src/core/fold.ts contains literal NUL bytes (line ~742, `${index}\0${session}\0…
+      names it (repo memory) · event 01KZH4E90T9WS1NXJFQAGJPMYH
+  peer-messaging M1  2026-08-08
+      grep SILENTLY MISSES packages/engine/src/core/fold.ts — the most-searched file in the repo. `fi…
+      names it (repo memory) · event 01KZGPB0GPE554K1FYXXYQAGK1
+  record-graph D11·7ser  2026-08-03
+      chose GO on consolidation, implemented by putting the shared primitive BELOW both readers: core…
+      names it · event 01KZ43ZSBFTQASVTTHBBSM0S5F
+  harness-build D44·fba2  2026-07-07
+      chose BD44: Derived resume fallback — fold aggregates per-session activity from mechanical even…
+      names it · event 01KWY3CT9Z2DHC9AVB3F0J7Z01
 
 (adjacency the record can prove — offered as worth reading, never as a rule about this work)
 
@@ -1408,6 +1472,14 @@ Paths (7 recorded):
   /Users/jins/IO/sofar/.claude/worktrees/cli-ui/packages/engine/src/cli/ui/index.ts
   /Users/jins/IO/sofar/packages/engine/src/cli/index.ts
   /Users/jins/IO/sofar/packages/engine/src/cli/ui/index.ts
+
+Guarding or naming it (2):
+  architecture-map D1·msya  2026-08-08
+      rule: "Every module added under packages/*/src must get a line in docs/ARCHITECTURE.md in the s…
+      guards it (guard: path:packages/engine/src/**,packages/schema/src/**) · event 01KZH8N5K4938TAV50H4F8XK5Y
+  harness-build D39·kkes  2026-07-07
+      chose BD39: CLI version single-sourced — src/cli/index.ts imports `version` from ../../package.…
+      names it · event 01KWY3CT0G711978EY7BBNMQNX
 
 (adjacency the record can prove — offered as worth reading, never as a rule about this work)
 

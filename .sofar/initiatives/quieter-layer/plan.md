@@ -10,12 +10,12 @@ Progress: 2/8 tasks done (25%)
 
 ## MCP upgrade [done] — 2/2 done — its tasks in phases/P1.md
 
-## Quieter [pending] — 0/5 done
+## Quieter [pending] — 2/5 done
 
 - [ ] 2.1 SessionStart digest scoped to the session's work: rules and memories from other records only where they bear on the active task or its paths; both engines
 - [ ] 2.2 compact and resume re-inject only what changed since the session's last injection, not the full digest; both engines
-- [ ] 2.3 Edit notices drop the '…and more' overflow line; the reach stays one `sofar find` away; both engines
-- [ ] 2.4 The UserPromptSubmit status line only when something changed since the last prompt; both engines
+- [x] 2.3 Edit notices drop the '…and more' overflow line; the reach stays one `sofar find` away; both engines
+- [x] 2.4 The UserPromptSubmit status line only when something changed since the last prompt; both engines
 - [ ] 2.5 sofar doctor warns when another Node install on the machine holds an older global sofar.sh
 
 ## Release [pending] — 0/1 done
@@ -23,3 +23,4 @@ Progress: 2/8 tasks done (25%)
 - [ ] 3.1 Merge the lanes, A/B against 0.42.0 on a real transcript, release 0.43.0
 
 Next action: Orchestrator: merge ql-mcp into quieter-layer
+Next action: Merge ql-lines after review; the merge must reconcile event.ts / user_prompt.rs / session_start push seeding with the ql-digest lane.

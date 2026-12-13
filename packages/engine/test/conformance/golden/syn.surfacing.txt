@@ -249,7 +249,7 @@ argv: ["event","post-tool"]
 stdin: {"session_id":"sess-u","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>","hook_event_name":"PostToolUse","tool_name":"Read","tool_input":{"file_path":"<ROOT>/src/core/fold.ts"},"tool_response":{}}
 exit: 0
 --- stdout
-{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"sofar: [other D2·wawq] names src/core/fold.ts. Its standing rule: \"Split src/core/fold.ts before it passes 3,000 lines.\".\nsofar: [surf D2·41jn] names src/core/fold.ts. Its standing rule: \"The fold never reads the clock.\".\nsofar: [other D4·62d1] 2026-09-01 names src/core/fold.ts: chose keep fold.ts free of IO over reading files in the fold.\nsofar: …and 2 more decision(s) on src/core/fold.ts (in surf) — sofar find src/core/fold.ts."}}
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"sofar: [other D2·wawq] names src/core/fold.ts. Its standing rule: \"Split src/core/fold.ts before it passes 3,000 lines.\".\nsofar: [surf D2·41jn] names src/core/fold.ts. Its standing rule: \"The fold never reads the clock.\".\nsofar: [other D4·62d1] 2026-09-01 names src/core/fold.ts: chose keep fold.ts free of IO over reading files in the fold."}}
 --- stderr
 (empty)
 
