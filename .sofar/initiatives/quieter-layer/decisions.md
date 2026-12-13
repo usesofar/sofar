@@ -7,3 +7,4 @@ One line per decision, in log order. Its full text — chose, over, because, the
 - D1·jqb0 2026-12-13 — chose Move the MCP server to @modelcontextprotocol/server v2
 - D2·z8vg 2026-12-13 — rule: After compact, restate the standing constraints and the next action; re-inject only what is a true delta.
 - D3·e2bx 2026-12-13 — chose Scope repo.md only when it exceeds its 600-char budget; one that fits renders w…
+- D4·7jmm 2026-12-13 — rule: After compact, restate the rejected approaches that bear on the focus, in short form; do not restate repo memory.
