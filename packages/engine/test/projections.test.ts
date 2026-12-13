@@ -527,7 +527,8 @@ describe('renderStatus — SessionStart context block (3.6, BD3)', () => {
   })
 
   it('repo memory is clipped to its own budget with a marker; missing/blank omits the section', () => {
-    const status = renderStatus(populatedState(), { repoMemory: 'M'.repeat(60_000) })
+    // One entry that bears on the focus (quieter-layer 2.1): finish the active task.
+    const status = renderStatus(populatedState(), { repoMemory: `Finish the active task first. ${'M'.repeat(60_000)}` })
     const header = 'Repo memory (.sofar/repo.md):\n'
     const start = status.indexOf(header)
     expect(start).toBeGreaterThan(-1)
@@ -541,7 +542,7 @@ describe('renderStatus — SessionStart context block (3.6, BD3)', () => {
   })
 
   it('repo memory on a large synthetic initiative: global ≤10k cap still holds', () => {
-    const status = renderStatus(largeState(), { repoMemory: 'R'.repeat(50_000) })
+    const status = renderStatus(largeState(), { repoMemory: `Task phase notes. ${'R'.repeat(50_000)}` })
     expect(status.length).toBeLessThanOrEqual(STATUS_CHAR_LIMIT)
     expect(status).toContain('Repo memory (.sofar/repo.md):')
     expect(status).toContain(REPO_MEMORY_TRUNCATION_MARKER)

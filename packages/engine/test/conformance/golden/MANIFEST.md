@@ -1,5 +1,19 @@
 # Golden manifest (rust-core D11)
 
+RE-RECORDED for **quieter-layer 2.1 and 2.2** (branch ql-digest) from the
+TypeScript reference; the Rust core (release build) reproduces them. 11
+goldens move (cell.calib-1, cell.round-1-sofar, repo.branch-elsewhere,
+repo.link-disposition, repo.link-hold, repo.session-start, syn.budget,
+syn.codex-host, syn.copies, syn.surfacing, syn.told-lines), for these reasons
+and no other: (a) other records' rules render only when they bear on the
+focus task or its files, under the header `… that bear on this work (k of
+n):`, and the rest are counted in one `Not shown, scoped to …` line; (b) a
+repo.md over its 600-char budget keeps only its bearing entries; (c) a
+SessionStart `compact` or `resume` in a session that already had a digest
+re-injects what changed since, plus the next action and the standing
+constraints (quieter-layer D2), so 5 steps render the re-injection and drop
+the commits notice. Every other output is byte-identical.
+
 RE-RECORDED for **security-audit 3.2** (`syn.driven` only) from the
 TypeScript reference. `sofar event append` now refuses every event type
 whose writer is the driver, so steps 9 and 12 record that refusal (exit 1,

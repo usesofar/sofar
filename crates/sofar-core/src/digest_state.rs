@@ -363,6 +363,8 @@ mod tests {
             ts: "2026-09-01T00:00:00.000Z".into(),
             rule: "Never do the thing.".into(),
             quote: None,
+            guard: None,
+            mentions: Vec::new(),
         }];
         let base = StatusOptions::default;
         vec![

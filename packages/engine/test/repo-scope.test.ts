@@ -194,8 +194,9 @@ describe('the digest', () => {
   })
   const section = (text: string): string => text.slice(text.indexOf('Standing constraints') >= 0 ? text.indexOf('Standing constraints') : text.indexOf('Repo-wide rules'))
 
-  it('renders other records\' rules after this record\'s own, qualified, most relevant first', () => {
-    const text = renderStatus(withOwn(planned(), 1), {
+  it('renders the other records\' rules that bear on the work after this record\'s own, qualified, and counts the rest in one scope line', () => {
+    const state = { ...withOwn(planned(), 1), current: { ...planned().current, next_action: 'Build trip hard-delete and undo for the traveller' } }
+    const text = renderStatus(state, {
       repoRules: [
         rule('profile', 2, 'Money is minor units.', '2026-09-16T00:00:00.000Z'),
         { ...rule('bucket-list', 1, 'Never hard-delete anything the traveller made.'), quote: 'we never hard-delete anything' },
@@ -206,48 +207,56 @@ describe('the digest', () => {
       [
         'Standing constraints — obey verbatim (1):',
         `- [D1] Own rule 1 ${'w'.repeat(150)}`,
-        'Repo-wide rules from other records (2 of 2, most relevant first):',
+        'Repo-wide rules from other records that bear on this work (1 of 2):',
         '- [bucket-list D1] Never hard-delete anything the traveller made. — operator: "we never hard-delete anything"',
-        '- [profile D2] Money is minor units.',
+        'Not shown, scoped to this work: 1 rule from other records (`sofar find <words>`).',
       ].join('\n'),
     )
+    expect(tail).not.toContain('[profile D2]')
     expect(tail.indexOf('Repo-wide rules')).toBeLessThan(tail.indexOf('Read-back:'))
   })
 
-  it('with no focus overlap, the newest rule leads', () => {
+  it('with no focus overlap, no other record\'s rule renders: the scope line counts them', () => {
     const text = renderStatus({ ...emptyState(), slug: 'trips' }, {
       repoRules: [rule('a', 1, 'Alpha rule.', '2026-09-01T00:00:00.000Z'), rule('b', 7, 'Beta rule.', '2026-09-02T00:00:00.000Z')],
     })
-    expect(bare(text).indexOf('[b D7]')).toBeLessThan(bare(text).indexOf('[a D1]'))
-    // Only other records' rules: the block and the read-back still render.
-    expect(text).toContain('Repo-wide rules from other records (2 of 2')
-    expect(text).toContain('Read-back:')
+    expect(text).not.toContain('Repo-wide rules')
+    expect(text).toContain('Not shown, scoped to this work: 2 rules from other records (`sofar find <words>`).')
   })
 
-  it('takes only what own rules leave, capped at 1,200 chars, then a pointer', () => {
-    const many = Array.from({ length: 30 }, (_, i) => rule('other', i + 1, `Foreign rule ${i + 1} ${'z'.repeat(100)}`))
-    const alone = section(renderStatus(planned(), { repoRules: many }))
+  it('a rule guarding or naming a focus file bears; bearing ones take only what own rules leave, capped at 1,200 chars', () => {
+    const base: InitiativeState = {
+      ...planned(),
+      phases: [{ name: 'P', status: 'active', tasks: [{ id: '1.1', title: 'Wire the parser', status: 'active' }] } as InitiativeState['phases'][number]],
+      task_files: { '1.1': ['src/trips/delete.ts'] },
+    }
+    const many = Array.from({ length: 30 }, (_, i) => ({ ...rule('other', i + 1, `Foreign rule ${i + 1} ${'z'.repeat(100)}`), guard: 'path:src/trips/**' }))
+    const unrelated = rule('other', 31, 'Unrelated rule.')
+    const named = { ...rule('other', 32, 'Keep delete.ts pure.'), mentions: ['src/trips/'] }
+    const alone = section(renderStatus(base, { repoRules: [...many, unrelated, named] }))
     const entries = alone.split('\n').filter((l) => l.startsWith('- [other D'))
     expect(entries.join('\n').length).toBeLessThanOrEqual(1_200)
-    expect(alone).toMatch(new RegExp(`Repo-wide rules from other records \\(${entries.length} of 30, most relevant first\\):`))
-    expect(alone).toContain(`- …and ${30 - entries.length} more in other records (their decisions.md)`)
+    expect(alone).toMatch(new RegExp(`Repo-wide rules from other records that bear on this work \\(${entries.length} of 32\\):`))
+    expect(alone).toContain(`Not shown, scoped to 1.1: ${32 - entries.length} rules from other records`)
+    expect(bare(alone)).not.toContain('Unrelated rule.')
 
-    // Own rules that fill the budget leave a pointer line and nothing else.
-    const full = section(renderStatus(withOwn(planned(), 11), { repoRules: many }))
-    expect(full).not.toContain('Repo-wide rules from other records (')
-    expect(full).toContain('- …and 30 more from other records (their decisions.md)')
+    // Own rules that fill the budget leave the scope line and nothing else.
+    const full = section(renderStatus({ ...withOwn(base, 11) }, { repoRules: many }))
+    expect(full).not.toContain('Repo-wide rules from other records')
+    expect(full).toContain('Not shown, scoped to 1.1: 30 rules from other records')
     expect(bare(full)).toContain('- [D11] Own rule 11')
   })
 
   it('the same words are one rule: restatements merge under every handle, and own rules are not repeated', () => {
-    const text = renderStatus(withOwn(planned(), 1), {
+    const state = { ...withOwn(planned(), 1), current: { ...planned().current, next_action: 'Ship every host integration' } }
+    const text = renderStatus(state, {
       repoRules: [
         rule('agents-parity', 2, 'Ship every host integration for each agent.', '2026-09-17T00:00:00.000Z'),
         rule('r1-fixes', 35, 'Ship  every host integration for each agent.', '2026-09-18T00:00:00.000Z'),
         rule('other', 4, `Own rule 1 ${'w'.repeat(150)}`),
       ],
     })
-    expect(text).toContain('Repo-wide rules from other records (1 of 1, most relevant first):')
+    expect(text).toContain('Repo-wide rules from other records that bear on this work (1 of 1):')
     expect(bare(text)).toContain('- [agents-parity D2, r1-fixes D35] Ship every host integration for each agent.')
     expect(text).not.toContain('[other D4]')
   })
@@ -319,17 +328,19 @@ describe('the writers refuse a cross-record reversal before appending', () => {
 describe('SessionStart and get_state carry other records\' rules', () => {
   const RULE = 'Never hard-delete anything the traveller made.'
 
-  it('the session homed on trips sees the rule bucket-list holds', async () => {
+  it('the session homed on trips learns bucket-list holds a rule, scoped out of the digest', async () => {
     const f = fx()
     decide(f.root, 'bucket-list', { ...APP_WIDE, rule: RULE })
     decide(f.root, 'trips', { chose: 'IANA zones', over: 'UTC' })
     const out = handleSessionStart(f.root, JSON.stringify({ session_id: 'sess-1', hook_event_name: 'SessionStart', source: 'startup', cwd: f.root })).stdout
-    expect(out).toContain('Repo-wide rules from other records (1 of 1, most relevant first):')
-    expect(bare(out)).toContain(`- [bucket-list D1] ${RULE}`)
+    // Scoped to the work (quieter-layer 2.1): trips' work names nothing the
+    // rule does, so the digest counts it in the scope line, one find away.
+    expect(out).toContain('Not shown, scoped to this work: 1 rule from other records (`sofar find <words>`).')
+    expect(bare(out)).not.toContain(`- [bucket-list D1] ${RULE}`)
 
     const { client } = await connectServer(f.root)
     const digest = await callToolText(client, 'sofar_get_state', { initiative: 'trips' })
-    expect(bare(digest.text)).toContain(`- [bucket-list D1] ${RULE}`)
+    expect(digest.text).toContain('1 rule from other records')
     await client.close()
   })
 

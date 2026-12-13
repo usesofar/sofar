@@ -1,5 +1,21 @@
 # Render-parity manifest (rust-core D11)
 
+At **quieter-layer 2.1 (branch ql-digest)**: the digest is scoped to the
+session's work (the BEARING paragraph of docs/SPEC.md §Digest composition). Re-recorded from the
+TypeScript templates; the Rust port matches every golden (`cargo test
+--test render_parity`). 110 goldens moved, for these reasons and no other:
+- (a) other records' rules render only when they bear on the focus (two
+  rare focus terms, or a path guard or mention on a focus file), under `…
+  that bear on this work (k of n):`; the rest are one `Not shown, scoped to
+  …` line in the constraints block;
+- (b) a repo.md over its budget keeps only its bearing entries, counted in
+  the same line;
+- (c) with no next action and no rule shown, the Read-back line is not
+  rendered (its existing condition), and a capped digest spends the freed
+  room on its other blocks.
+
+Before it:
+
 At **r4-fixes U5 (0.34.1, branch hotfix/u5)**: every decision handle an
 agent reads is check-suffixed, and a `sofar bind` re-log renders as one entry
 (docs/SPEC.md §Merge-stable handles). Recorded from the TypeScript templates;

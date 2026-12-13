@@ -1,3 +1,4 @@
+import { guardMatches, parseGuard } from '@sofar/schema'
 import {
   standingRules,
   stopRequestsInForce,
@@ -246,8 +247,9 @@ export function standingConstraintLines(
  * it. Own rules keep their budget first; these take `budget` — what own rules
  * left, capped by the caller — most relevant to the focus first, then newest
  * (by ts: ordinals of different records do not compare), whole entries only.
- * With no room for one entry the block is a single pointer line, so a record
- * whose own rules fill the budget still learns the others exist.
+ * Only the rules that bear on the session's work render (quieter-layer 2.1,
+ * bearingMask over `focus` and `files`); `hidden` counts the rest, which the
+ * digest's one scope line names, so a record still learns the others exist.
  *
  * The same words are one rule: records that restated a rule (the same
  * operator ruling filed twice) render it once under every handle, newest
@@ -259,7 +261,8 @@ export function repoRuleLines(
   budget: number,
   focus: ReadonlySet<string>,
   own: readonly DecisionState[] = [],
-): string[] {
+  files: readonly string[] = [],
+): { lines: string[]; hidden: number } {
   const key = (rule: string, quote: string | undefined): string => `${rule.replace(/\s+/g, ' ').trim()}\u0000${(quote ?? '').replace(/\s+/g, ' ').trim()}`
   const mine = new Set(own.filter((d) => d.rule !== undefined).map((d) => key(d.rule!, d.quote)))
   // Ordered by the bare `<slug> D<n>` as before; rendered suffixed (r4-fixes U5).
@@ -276,8 +279,18 @@ export function repoRuleLines(
       seen.r = r // the newest restatement dates the rule
     }
   }
-  if (merged.size === 0) return []
-  const ranked = [...merged.values()]
+  if (merged.size === 0) return { lines: [], hidden: 0 }
+  // Scoped to the session's work (quieter-layer 2.1): only the rules that
+  // bear on the focus task or its files render; the rest are one count in the
+  // digest's scope line, and one `sofar find` away.
+  const all = [...merged.values()]
+  const bears = bearingMask(
+    all.map((m) => `${m.r.rule} ${m.r.quote ?? ''}`),
+    focus,
+    all.map((m) => ruleBearsOnFiles(m.r, files)),
+  )
+  const ranked = all
+    .filter((_, i) => bears[i])
     .map((m) => ({ ...m, handle: m.handles.join(', '), score: relevanceScore(`${m.r.rule} ${m.r.quote ?? ''}`, focus) }))
     .sort((a, b) => b.score - a.score || (a.r.ts === b.r.ts ? byCodeUnit(a.handle, b.handle) : a.r.ts < b.r.ts ? 1 : -1))
   const entries: string[] = []
@@ -288,13 +301,90 @@ export function repoRuleLines(
     entries.push(line)
     used += line.length + 1
   }
-  const rest = ranked.length - entries.length
-  if (entries.length === 0) return [`- …and ${rest} more from other records (their decisions.md)`]
-  return [
-    `Repo-wide rules from other records (${entries.length} of ${ranked.length}, most relevant first):`,
-    ...entries,
-    ...(rest > 0 ? [`- …and ${rest} more in other records (their decisions.md)`] : []),
-  ]
+  const hidden = all.length - entries.length
+  if (entries.length === 0) return { lines: [], hidden }
+  return { lines: [`Repo-wide rules from other records that bear on this work (${entries.length} of ${all.length}):`, ...entries], hidden }
+}
+
+/**
+ * Bearing (quieter-layer 2.1): which of `texts` bear on the session's work.
+ * One bears when `onFiles` says it names or guards a focus file, or when it
+ * shares at least BEARING_MIN_TERMS distinct DISCRIMINATING terms with the
+ * focus: lexicon stems that hold a letter (dates and versions are not topics)
+ * and occur in at most BEARING_RARE_SHARE of the candidates (at least 2) —
+ * a word every rule uses ("sofar", "every") says nothing about this one.
+ */
+export function bearingMask(texts: readonly string[], focus: ReadonlySet<string>, onFiles: readonly boolean[]): boolean[] {
+  const terms = texts.map((t) => Object.keys(lexicalCounts(t)).filter((term) => /[a-z]/.test(term)))
+  const df = new Map<string, number>()
+  for (const ts of terms) for (const t of ts) df.set(t, (df.get(t) ?? 0) + 1)
+  const cap = Math.max(2, Math.ceil(texts.length * BEARING_RARE_SHARE))
+  return terms.map((ts, i) => onFiles[i] === true || ts.filter((t) => focus.has(t) && df.get(t)! <= cap).length >= BEARING_MIN_TERMS)
+}
+
+export const BEARING_RARE_SHARE = 0.05
+export const BEARING_MIN_TERMS = 2
+
+/** A rule bears on the focus files when its `path:` guard matches one, or it names one (or a directory holding one). */
+export function ruleBearsOnFiles(r: RepoRule, files: readonly string[]): boolean {
+  if (files.length === 0) return false
+  if (r.guard !== undefined) {
+    const guard = parseGuard(r.guard)
+    if (guard !== null && guard.domain === 'path' && files.some((f) => guardMatches(guard, f))) return true
+  }
+  return (r.mentions ?? []).some((m) => files.some((f) => f === m || (m.endsWith('/') && f.startsWith(m))))
+}
+
+/**
+ * repo.md scoped to the session's work (quieter-layer 2.1): its entries — a
+ * bullet with its indented continuation, or a paragraph — that bear on the
+ * focus (bearingMask; an entry naming a focus file bears), each heading kept
+ * only above a kept entry. `total` counts entries, so the scope line can say
+ * how many stayed in the file.
+ */
+export function scopeRepoMemory(text: string, focus: ReadonlySet<string>, files: readonly string[]): { text: string; kept: number; total: number } {
+  type Piece = { heading: true; lines: string[] } | { heading: false; lines: string[] }
+  const pieces: Piece[] = []
+  let open: string[] | null = null
+  let bullet = false
+  const close = (): void => {
+    if (open !== null) pieces.push({ heading: false, lines: open })
+    open = null
+  }
+  for (const line of text.split('\n')) {
+    if (line.trim().length === 0) close()
+    else if (/^#/.test(line)) {
+      close()
+      pieces.push({ heading: true, lines: [line] })
+    } else if (/^[-*] /.test(line)) {
+      close()
+      open = [line]
+      bullet = true
+    } else if (open !== null && (!bullet || /^\s+\S/.test(line))) open.push(line)
+    else {
+      close()
+      open = [line]
+      bullet = false
+    }
+  }
+  close()
+  const entries = pieces.filter((p) => !p.heading).map((p) => p.lines.join('\n'))
+  const bears = bearingMask(entries, focus, entries.map((e) => files.some((f) => e.includes(f))))
+  const out: string[] = []
+  let heading: string | null = null
+  let at = 0
+  for (const p of pieces) {
+    if (p.heading) {
+      heading = p.lines[0]!
+      continue
+    }
+    if (bears[at++] === true) {
+      if (heading !== null) out.push(heading)
+      heading = null
+      out.push(...p.lines)
+    }
+  }
+  return { text: out.join('\n'), kept: bears.filter(Boolean).length, total: entries.length }
 }
 
 /**

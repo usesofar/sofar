@@ -860,6 +860,11 @@ pub struct RepoRule {
     pub ts: String,
     pub rule: String,
     pub quote: Option<String>,
+    /// The rule's guard, verbatim (quieter-layer 2.1): a `path:` guard
+    /// matching a focus file makes the rule bear on the session's work.
+    pub guard: Option<String>,
+    /// The file tokens its words name (quieter-layer 2.1).
+    pub mentions: Vec<String>,
 }
 
 /// `repoRules`: every other record's standing rules — the ruled scope entries
@@ -879,6 +884,8 @@ pub fn repo_rules(index: &GuardIndex, slug: &str, retire: bool) -> Vec<RepoRule>
                 ts: d.ts.clone(),
                 rule: d.rule.clone()?,
                 quote: d.quote.clone(),
+                guard: d.guard.clone(),
+                mentions: d.mentions.clone(),
             })
         })
         .collect()

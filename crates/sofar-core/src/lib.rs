@@ -57,6 +57,7 @@ pub mod git;
 pub mod git_hooks;
 pub mod guards;
 pub mod home;
+pub mod injected;
 pub mod hook;
 pub mod host;
 pub mod host_payload;

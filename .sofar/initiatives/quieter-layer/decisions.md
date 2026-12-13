@@ -5,3 +5,5 @@
 One line per decision, in log order. Its full text — chose, over, because, the operator's words — is in decisions/D<n>.md, or `sofar show D<n>`.
 
 - D1·jqb0 2026-12-13 — chose Move the MCP server to @modelcontextprotocol/server v2
+- D2·z8vg 2026-12-13 — rule: After compact, restate the standing constraints and the next action; re-inject only what is a true delta.
+- D3·e2bx 2026-12-13 — chose Scope repo.md only when it exceeds its 600-char budget; one that fits renders w…

@@ -629,6 +629,12 @@ pub fn handle_session_start(root: &Path, input: &str) -> CmdResult {
     // The digest's cut of the fold, cached per record by the log's size and
     // mtime (rust-core 4.4): it renders the same block (digest_state's tests).
     let state = cached_digest_state(&layout, &slug);
+    // A re-injection (quieter-layer 2.2, D2): after compact or resume, only
+    // what changed since this session's last injection plus what must be
+    // restated; no usable snapshot renders the full digest.
+    let since = session_id
+        .filter(|_| matches!(str_field(&hook, "source"), Some("compact" | "resume")))
+        .and_then(|sid| crate::injected::read_injected(&layout, sid, &slug));
     let repo_memory = read_repo_memory(&layout);
     let git = read_git_state(root);
     let git_for_told = git.clone();
@@ -669,7 +675,9 @@ pub fn handle_session_start(root: &Path, input: &str) -> CmdResult {
         closed_banner(&state),
         advisory,
         shipping_notice(root, &slug, commits.as_deref()),
-        if activity {
+        // The commits-by-task line is description, not a warning: a
+        // re-injection leaves it to `sofar status` (quieter-layer D2).
+        if activity && since.is_none() {
             commits_notice(commits.as_deref(), &slug)
         } else {
             None
@@ -701,8 +709,12 @@ pub fn handle_session_start(root: &Path, input: &str) -> CmdResult {
             limit: Some(crate::host_payload::digest_limit(hook_host(&hook).tool)),
             // No read-back under the quiet default (invisible-layer 1.4, D1).
             read_back: !crate::inline::stop_quiet(),
+            since,
         },
     );
+    if let Some(sid) = session_id {
+        crate::injected::write_injected(&layout, sid, &crate::injected::snapshot_of(&state));
+    }
     // The told set starts from what this block told (r4-fixes A4).
     if let Some(sid) = session_id
         && crate::told::told_lines_enabled()

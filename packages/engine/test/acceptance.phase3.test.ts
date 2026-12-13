@@ -169,7 +169,8 @@ describe('acceptance 1 — SessionStart output ≤10,000 chars on a large synthe
     seedLargeInitiative(fixture)
     writeFileSync(
       join(fixture.root, '.sofar', 'repo.md'),
-      `# Repo memory\n\nAlways run npm test.\n${'lore '.repeat(10_000)}\n`, // ~50k chars
+      // One entry that bears on the focus task (quieter-layer 2.1).
+      `# Repo memory\n\nAlways run npm test.\nA task with a long title needs detail.\n${'lore '.repeat(10_000)}\n`, // ~50k chars
     )
 
     // handler-level: section present, clipped, cap intact

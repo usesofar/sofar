@@ -499,14 +499,17 @@ fn repo_rule_handle(r: &crate::index_tier1::RepoRule) -> String {
 /// words are one rule (restatements render once under every handle, newest
 /// handle last); a rule this record already renders is not repeated. Most
 /// relevant to the focus first, then newest; whole entries only, within
-/// `budget`; with no room for one, a single pointer line.
+/// `budget`. Only the rules that bear on the session's work render
+/// (quieter-layer 2.1, `bearing_mask` over `focus` and `files`); the second
+/// value counts the rest, which the digest's one scope line names.
 #[must_use]
 pub fn repo_rule_lines(
     rules: &[crate::index_tier1::RepoRule],
     budget: i64,
     focus: &[String],
     own: &[&DecisionState],
-) -> Vec<String> {
+    files: &[String],
+) -> (Vec<String>, usize) {
     use crate::text::cmp_utf16;
     let key = |rule: &str, quote: Option<&str>| {
         format!("{}\u{0}{}", one_line(rule), one_line(quote.unwrap_or("")))
@@ -555,10 +558,25 @@ pub fn repo_rule_lines(
         }
     }
     if merged.is_empty() {
-        return Vec::new();
+        return (Vec::new(), 0);
     }
+    // Scoped to the session's work (quieter-layer 2.1): only the rules that
+    // bear on the focus task or its files render.
+    let all = merged.len();
+    let texts: Vec<String> = merged
+        .iter()
+        .map(|(r, _, _)| format!("{} {}", r.rule, r.quote.as_deref().unwrap_or("")))
+        .collect();
+    let on_files: Vec<bool> = merged
+        .iter()
+        .map(|(r, _, _)| rule_bears_on_files(r, files))
+        .collect();
+    let bears = bearing_mask(&texts, focus, &on_files);
     let mut ranked: Vec<(&crate::index_tier1::RepoRule, String, usize, String)> = merged
         .into_iter()
+        .zip(bears)
+        .filter(|(_, b)| *b)
+        .map(|(m, _)| m)
         .map(|(r, handles, shown)| {
             let score = relevance_score(
                 &format!("{} {}", r.rule, r.quote.as_deref().unwrap_or("")),
@@ -590,24 +608,157 @@ pub fn repo_rule_lines(
         entries.push(line);
         used += len + 1;
     }
-    let rest = ranked.len() - entries.len();
+    let hidden = all - entries.len();
     if entries.is_empty() {
-        return vec![format!(
-            "- …and {rest} more from other records (their decisions.md)"
-        )];
+        return (Vec::new(), hidden);
     }
     let mut out = vec![format!(
-        "Repo-wide rules from other records ({} of {}, most relevant first):",
-        entries.len(),
-        ranked.len()
+        "Repo-wide rules from other records that bear on this work ({} of {all}):",
+        entries.len()
     )];
     out.extend(entries);
-    if rest > 0 {
-        out.push(format!(
-            "- …and {rest} more in other records (their decisions.md)"
-        ));
+    (out, hidden)
+}
+
+/// `BEARING_RARE_SHARE`, `BEARING_MIN_TERMS` (quieter-layer 2.1).
+pub const BEARING_RARE_SHARE: f64 = 0.05;
+pub const BEARING_MIN_TERMS: usize = 2;
+
+/// `bearingMask` (quieter-layer 2.1): which of `texts` bear on the session's
+/// work. One bears when `on_files` says it names or guards a focus file, or
+/// when it shares at least `BEARING_MIN_TERMS` distinct DISCRIMINATING terms
+/// with the focus: lexicon stems that hold a letter and occur in at most
+/// `BEARING_RARE_SHARE` of the candidates (at least 2).
+#[must_use]
+pub fn bearing_mask(texts: &[String], focus: &[String], on_files: &[bool]) -> Vec<bool> {
+    let terms: Vec<Vec<String>> = texts
+        .iter()
+        .map(|t| {
+            crate::lexicon::lexical_counts(t)
+                .into_iter()
+                .map(|(term, _)| term)
+                .filter(|term| term.bytes().any(|b| b.is_ascii_lowercase()))
+                .collect()
+        })
+        .collect();
+    let mut df: HashMap<&str, usize> = HashMap::new();
+    for ts in &terms {
+        for t in ts {
+            *df.entry(t.as_str()).or_insert(0) += 1;
+        }
     }
-    out
+    #[allow(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "candidate counts are small"
+    )]
+    let cap = ((texts.len() as f64 * BEARING_RARE_SHARE).ceil() as usize).max(2);
+    terms
+        .iter()
+        .enumerate()
+        .map(|(i, ts)| {
+            on_files.get(i).copied().unwrap_or(false)
+                || ts
+                    .iter()
+                    .filter(|t| focus.contains(t) && df.get(t.as_str()).copied().unwrap_or(0) <= cap)
+                    .count()
+                    >= BEARING_MIN_TERMS
+        })
+        .collect()
+}
+
+/// `ruleBearsOnFiles`: a rule bears on the focus files when its `path:`
+/// guard matches one, or it names one (or a directory holding one).
+#[must_use]
+pub fn rule_bears_on_files(r: &crate::index_tier1::RepoRule, files: &[String]) -> bool {
+    if files.is_empty() {
+        return false;
+    }
+    if let Some(guard) = r.guard.as_deref().and_then(crate::guards::parse_guard)
+        && guard.domain == crate::guards::GuardDomain::Path
+        && files.iter().any(|f| crate::guards::guard_matches(&guard, f))
+    {
+        return true;
+    }
+    r.mentions.iter().any(|m| {
+        files
+            .iter()
+            .any(|f| f == m || (m.ends_with('/') && f.starts_with(m.as_str())))
+    })
+}
+
+/// `scopeRepoMemory` (quieter-layer 2.1): repo.md's entries — a bullet with
+/// its indented continuation, or a paragraph — that bear on the focus (an
+/// entry naming a focus file bears), each heading kept only above a kept
+/// entry. Returns (text, kept, total entries).
+#[must_use]
+pub fn scope_repo_memory(text: &str, focus: &[String], files: &[String]) -> (String, usize, usize) {
+    // (is heading, lines)
+    let mut pieces: Vec<(bool, Vec<&str>)> = Vec::new();
+    let mut open: Option<Vec<&str>> = None;
+    let mut bullet = false;
+    for line in text.split('\n') {
+        if js_trim(line).is_empty() {
+            if let Some(o) = open.take() {
+                pieces.push((false, o));
+            }
+        } else if line.starts_with('#') {
+            if let Some(o) = open.take() {
+                pieces.push((false, o));
+            }
+            pieces.push((true, vec![line]));
+        } else if line.starts_with("- ") || line.starts_with("* ") {
+            if let Some(o) = open.take() {
+                pieces.push((false, o));
+            }
+            open = Some(vec![line]);
+            bullet = true;
+        } else if open.is_some()
+            && (!bullet || line.chars().next().is_some_and(crate::text::is_js_whitespace))
+        {
+            if let Some(o) = open.as_mut() {
+                o.push(line);
+            }
+        } else {
+            if let Some(o) = open.take() {
+                pieces.push((false, o));
+            }
+            open = Some(vec![line]);
+            bullet = false;
+        }
+    }
+    if let Some(o) = open.take() {
+        pieces.push((false, o));
+    }
+    let entries: Vec<String> = pieces
+        .iter()
+        .filter(|(h, _)| !*h)
+        .map(|(_, l)| l.join("\n"))
+        .collect();
+    let on_files: Vec<bool> = entries
+        .iter()
+        .map(|e| files.iter().any(|f| e.contains(f.as_str())))
+        .collect();
+    let bears = bearing_mask(&entries, focus, &on_files);
+    let mut out: Vec<&str> = Vec::new();
+    let mut heading: Option<&str> = None;
+    let mut at = 0;
+    for (is_heading, lines) in &pieces {
+        if *is_heading {
+            heading = Some(lines[0]);
+            continue;
+        }
+        let keep = bears.get(at).copied().unwrap_or(false);
+        at += 1;
+        if keep {
+            if let Some(h) = heading.take() {
+                out.push(h);
+            }
+            out.extend(lines.iter().copied());
+        }
+    }
+    (out.join("\n"), bears.iter().filter(|b| **b).count(), entries.len())
 }
 
 /// clipped); a budget drops whole entries after the first with a pointer.

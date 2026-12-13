@@ -97,6 +97,7 @@ import {
   toldLinesEnabled,
   updateTold,
 } from '../core/told'
+import { readInjected, snapshotOf, writeInjected } from '../core/injected'
 import { BOUND_TOLD, boundLine, cursorDebtEnabled, debtNoteHead, debtNoteText } from '../core/cursor-debt'
 import { livePeers, resolvePeers, type Peer } from '../core/peers'
 import { continuesFor, lineageEnabled, pinRoute, readLineage, resolveLineage, writeBaton, writeLineage } from '../core/lineage'
@@ -1022,6 +1023,11 @@ export function handleSessionStart(rootDir: string, input: string, declared?: Ho
     // mtime (rust-core 4.4): it renders the same block (test/digest-state),
     // and at team scale the fold was most of this hook.
     const state = cachedDigestState(ctx.sofarDir, slug, ctx.eventsPath(slug), () => ctx.foldState(slug))
+    // A compact or resume re-injects only what changed since this session's
+    // last injection (quieter-layer 2.2, D2); with no usable snapshot of it,
+    // the whole digest as before.
+    const since =
+      sessionId !== null && (source === 'compact' || source === 'resume') ? readInjected(ctx.sofarDir, sessionId, slug) : null
     const repoMemory = readRepoMemory(rootDir)
     // ≤10,000 chars (BD3/BD24) — repo memory has its own budget (BD40); the
     // session id line (7.1, BD43) tells the agent what to pass to
@@ -1079,7 +1085,9 @@ export function handleSessionStart(rootDir: string, input: string, declared?: Ho
       closedBanner(state),
       advisory,
       shippingNotice(rootDir, slug, commits),
-      activity ? commitsNotice(commits, slug) : null,
+      // The commits-by-task line is description, not a warning: a
+      // re-injection leaves it to `sofar status` (quieter-layer D2).
+      activity && since === null ? commitsNotice(commits, slug) : null,
     ].filter((p): p is string => p !== null)
     // The quick lane renders its own lean block (r1-fixes 2.6, D14): the same
     // template, minus every section that presumes a plan or a write-back.
@@ -1103,7 +1111,9 @@ export function handleSessionStart(rootDir: string, input: string, declared?: Ho
       ...(digestLimit(host.tool) !== STATUS_CHAR_LIMIT ? { limit: digestLimit(host.tool) } : {}),
       // No read-back under the quiet default (invisible-layer 1.4, D1).
       ...(stopQuiet() ? { readBack: false } : {}),
+      ...(since !== null ? { since } : {}),
     })
+    if (sessionId !== null) writeInjected(ctx.sofarDir, sessionId, snapshotOf(state))
     // The size half of a memory-use signal (self-improve 1.2): how many bytes
     // this hook put in front of the model, and how many of them were repo
     // memory. Private row, never an event — the block's byte-stability is

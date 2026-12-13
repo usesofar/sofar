@@ -18,6 +18,7 @@ import type { RecordProvenance } from '../../core/record-copies'
 import type { RunLiveness } from '../../core/run-lock'
 import { retireEnabled, retiredOrdinals } from '../../core/retire'
 import { boundOrdinals, focusFiles, rankEnabled } from '../../core/rule-focus'
+import type { InjectionSnapshot } from '../../core/injected'
 import { renderProvenanceBlock } from './copies'
 import {
   clip,
@@ -31,6 +32,7 @@ import {
   rankByRelevance,
   relevanceScore,
   repoRuleLines,
+  scopeRepoMemory,
   runDetailLines,
   standingConstraintLines,
   scopeText, taskProgress, testOutcomeLine, nativeOriginMark, callsText, openRulings, rulingLine, rulingsBlock, closeOfferLines, stageResolved } from './shared'
@@ -574,6 +576,17 @@ export interface StatusOptions {
    * renders it, as before.
    */
   readBack?: boolean
+  /**
+   * Render as a re-injection (quieter-layer 2.2, D2): the session's last
+   * SessionStart injection showed the record as `since` holds it, and its
+   * context was compacted or resumed. The block keeps what must be restated —
+   * goal, the focus task and next action, open calls, warnings, the Session
+   * line, notices, the standing constraints and the scope line — adds what
+   * changed since, and drops every descriptive section (brief, phases,
+   * memories, repo memory, the decision window and ledger, last session,
+   * travel, adjacency, Git), each one `sofar status` away.
+   */
+  since?: InjectionSnapshot
 }
 
 /** How the lane works — static, so it sits in the cached head (D12). */
@@ -634,6 +647,8 @@ export function renderStatus(state: InitiativeState, options?: StatusOptions): s
   // leaves. The constraints, read-back and footer are PROTECTED: when fixed
   // sections alone overrun the cap, the cut lands before them, never in them.
   const lane = options?.lane === true
+  const since = options?.since
+  const delta = since !== undefined
   const limit = Math.min(options?.limit ?? STATUS_CHAR_LIMIT, STATUS_CHAR_LIMIT)
   const retire = retireEnabled()
   const retired = retire ? retiredOrdinals(state) : new Set<number>()
@@ -646,7 +661,9 @@ export function renderStatus(state: InitiativeState, options?: StatusOptions): s
 
   // (1) Head.
   fixed([
-    lane ? `# Sofar: quick-work lane (${state.slug || QUICK_LANE})` : `# Sofar status: ${state.slug || '(unnamed initiative)'}`,
+    lane
+      ? `# Sofar: quick-work lane (${state.slug || QUICK_LANE})${delta ? DELTA_TITLE_TAIL : ''}`
+      : `# Sofar status: ${state.slug || '(unnamed initiative)'}${delta ? DELTA_TITLE_TAIL : ''}`,
     '',
     `Goal: ${state.goal ? clip(state.goal, GOAL_BUDGET) : '(none recorded)'}`,
     '',
@@ -655,7 +672,7 @@ export function renderStatus(state: InitiativeState, options?: StatusOptions): s
 
   // (1b) The plan's brief (r1-fixes 4.6, L36), fixed: never rendered before
   // one was recorded, so every earlier digest is byte-identical.
-  if (state.brief.length > 0 && !lane) fixed([...briefLines(state, scaledBudget(BRIEF_BUDGET, limit)), ''])
+  if (state.brief.length > 0 && !lane && !delta) fixed([...briefLines(state, scaledBudget(BRIEF_BUDGET, limit)), ''])
 
   // (1c) Calls only the operator can make (scope-baseline 2.3, D4), fixed and
   // before the work: a session that cannot proceed without one asks first.
@@ -763,6 +780,8 @@ export function renderStatus(state: InitiativeState, options?: StatusOptions): s
     }
   }
   if (stateLines.length > 0) fixed([...stateLines, ''])
+  // (3a) What changed since the session's last injection (quieter-layer 2.2).
+  if (since !== undefined) fixed([...changedLines(state, since), ''])
 
   // (3b) Travel (linked-context 5.1, SPEC §Travel block) — yielding
   // (precedence 3): after memory and repo memory, so DEDUPE reads what they
@@ -773,7 +792,7 @@ export function renderStatus(state: InitiativeState, options?: StatusOptions): s
   const seeds = travel === undefined ? [] : travelSeeds(state, focus?.task)
   let renderedRepoMemory = ''
   let renderedRuleLines: string[] = []
-  if (travel !== undefined && seeds.length > 0) {
+  if (!delta && travel !== undefined && seeds.length > 0) {
     blocks.push({
       rank: 3,
       preferred: TRAVEL_BUDGET,
@@ -788,7 +807,7 @@ export function renderStatus(state: InitiativeState, options?: StatusOptions): s
   // FIRST to claim (precedence 0): other records' prose naming this one since
   // its last write-back is news, zero bytes most sessions, and at precedence
   // 3 a record at the cap kept only its count — the fact it exists to carry.
-  const inbound = lane ? [] : elsewhereRows(options?.elsewhere ?? [], state.freshness.last_writeback_ts)
+  const inbound = lane || delta ? [] : elsewhereRows(options?.elsewhere ?? [], state.freshness.last_writeback_ts)
   if (inbound.length > 0) {
     blocks.push({
       rank: 0,
@@ -800,7 +819,7 @@ export function renderStatus(state: InitiativeState, options?: StatusOptions): s
   // (4) The last written-back session. The pointer
   // to the full text rides INSIDE the budget (staleness-detection 2.4).
   // Yielding (precedence 5).
-  const last = lastWithSummary(state.sessions)
+  const last = delta ? undefined : lastWithSummary(state.sessions)
   if (last !== undefined) {
     blocks.push({
       rank: 5,
@@ -823,7 +842,7 @@ export function renderStatus(state: InitiativeState, options?: StatusOptions): s
 
   // The lane's sessions never write back by design (D14): a count and the
   // last few sessions' mechanical activity stand in for the resume lines.
-  if (lane && state.sessions.length > 0) {
+  if (lane && !delta && state.sessions.length > 0) {
     const worked = state.sessions.filter((s) => s.activity !== undefined).reverse()
     const since = state.sessions[0]?.started.slice(0, 10)
     const lines = [
@@ -837,7 +856,7 @@ export function renderStatus(state: InitiativeState, options?: StatusOptions): s
   }
   // Derived resume fallback (task 7.2, BD44) and every other unwritten
   // session (record-integrity 4.3).
-  const unwritten = lane ? undefined : lastUnwrittenWithActivity(state.sessions)
+  const unwritten = lane || delta ? undefined : lastUnwrittenWithActivity(state.sessions)
   if (unwritten !== undefined) {
     const fate = unwritten.ended !== undefined ? 'ended without write-back' : 'open, no write-back yet'
     const closed = unwritten.closed_reason !== undefined ? `, closed: ${unwritten.closed_reason}` : ''
@@ -857,7 +876,7 @@ export function renderStatus(state: InitiativeState, options?: StatusOptions): s
 
   // (5) Phases and progress, compact. Done and dropped phases collapse into
   // one line each (task 6.2); names keep their "Phase N" head there.
-  if (!lane && state.phases.length > 0) {
+  if (!lane && !delta && state.phases.length > 0) {
     const open = state.phases.filter((p) => p.status !== 'done' && p.status !== 'dropped')
     const donePhases = state.phases.filter((p) => p.status === 'done')
     const droppedPhases = state.phases.filter((p) => p.status === 'dropped')
@@ -890,7 +909,7 @@ export function renderStatus(state: InitiativeState, options?: StatusOptions): s
   const liveMemories = state.memories
     .map((m, i) => ({ text: m.text, ordinal: i + 1, superseded: m.superseded_by !== undefined, mark: nativeOriginMark(m.origin) }))
     .filter((m) => !m.superseded)
-  if (liveMemories.length > 0) {
+  if (!delta && liveMemories.length > 0) {
     blocks.push({
       rank: 1,
       preferred: MEMORY_BUDGET,
@@ -909,8 +928,18 @@ export function renderStatus(state: InitiativeState, options?: StatusOptions): s
   // (7) Repo memory (task 6.5, BD40) — yielding (precedence 2): hand-written
   // conventions outrank the decision index. A bullet that
   // names a memory (6) already rendered is its copy, and is dropped.
-  const repoMemory = options?.repoMemory?.trim() ?? ''
-  if (repoMemory.length > 0) {
+  // Scoped to the session's work (quieter-layer 2.1): only the entries that
+  // bear on the focus task or its files; the scope line counts the rest.
+  const scopeFiles = focusFiles(state, focus?.task)
+  // A repo.md that fits its budget renders whole, as before (quieter-layer
+  // D3): only one the budget would cut is scoped, where the cut was a head.
+  const wholeMemory = options?.repoMemory?.trim() ?? ''
+  const scopedMemory =
+    wholeMemory.length <= REPO_MEMORY_CHAR_BUDGET
+      ? { text: wholeMemory, kept: 0, total: 0 }
+      : scopeRepoMemory(wholeMemory, focusTerms, scopeFiles)
+  const repoMemory = scopedMemory.text.trim()
+  if (!delta && repoMemory.length > 0) {
     blocks.push({
       rank: 2,
       preferred: REPO_MEMORY_CHAR_BUDGET,
@@ -933,7 +962,7 @@ export function renderStatus(state: InitiativeState, options?: StatusOptions): s
   const lead = lane || !rankEnabled() ? undefined : boundOrdinals(state.decisions, focusFiles(state, focus?.task), retire)
   const rules = standingConstraintLines(state.decisions, standingBudget, retire, focusTerms, lead)
   const shownRules = new Set(rules.map((line) => /^- \[D(\d+)(?:·[0-9a-z]{4})?\]/.exec(line)?.[1]).filter((n): n is string => n !== undefined))
-  if (state.decisions.length > 0) {
+  if (!delta && state.decisions.length > 0) {
     const inForce = state.decisions.map((d, i) => ({ d, ordinal: i + 1 })).filter((x) => !retired.has(x.ordinal))
     // A re-log (r4-fixes U5) names the handles it replaced as its aliases, not
     // as a supersession, and an alias is no retired decision of its own.
@@ -1004,7 +1033,7 @@ export function renderStatus(state: InitiativeState, options?: StatusOptions): s
   }
   // Adjacent records (record-index 3.3) — a count, never a capability blurb;
   // adjacency, not aboutness.
-  const neighbours = options?.neighbours ?? []
+  const neighbours = delta ? [] : (options?.neighbours ?? [])
   if (neighbours.length > 0) {
     const decisions = neighbours.reduce((sum, n) => sum + n.decisions, 0)
     const lines = [
@@ -1022,7 +1051,7 @@ export function renderStatus(state: InitiativeState, options?: StatusOptions): s
   const git = options?.git
   const identity: string[] = []
   if (idLine !== null) identity.push(idLine)
-  if (git !== undefined) {
+  if (git !== undefined && !delta) {
     const sync =
       git.upstream === null
         ? 'no origin ref — never pushed'
@@ -1046,14 +1075,16 @@ export function renderStatus(state: InitiativeState, options?: StatusOptions): s
   // (10) Standing constraints LAST (D4), most relevant to the focus first,
   // then the other records' rules in what this record's own left (D8).
   const ownUsed = rules.reduce((n, line) => n + line.length + 1, 0)
-  const elsewhere = repoRuleLines(
+  const { lines: elsewhere, hidden: hiddenRules } = repoRuleLines(
     options?.repoRules ?? [],
     Math.min(scaledBudget(REPO_RULES_BUDGET, limit), standingBudget - ownUsed),
     focusTerms,
     state.decisions.filter((_, i) => !retired.has(i + 1)),
+    scopeFiles,
   )
   renderedRuleLines = elsewhere
-  if (rules.length > 0 || elsewhere.length > 0) protect([...rules, ...elsewhere, ''])
+  const scope = scopeLine(focus?.task.id ?? null, hiddenRules, scopedMemory.total - scopedMemory.kept, scopedMemory.total)
+  if (rules.length > 0 || elsewhere.length > 0 || scope !== null) protect([...rules, ...elsewhere, ...(scope !== null ? [scope] : []), ''])
 
   // (11) Read-back (drift-hardening 3.1) — the last content line.
   if (!lane && options?.readBack !== false && (state.current.next_action !== null || rules.length > 0 || elsewhere.length > 0)) {
@@ -1062,9 +1093,71 @@ export function renderStatus(state: InitiativeState, options?: StatusOptions): s
       '',
     ])
   }
-  protect(['(generated by sofar — full detail in plan.md, decisions.md, sessions/)'])
+  protect([delta ? DELTA_FOOTER : '(generated by sofar — full detail in plan.md, decisions.md, sessions/)'])
 
   return enforceStatusLimit(assemble(blocks, limit), limit)
+}
+
+/** The re-injection's title tail and footer (quieter-layer 2.2). */
+const DELTA_TITLE_TAIL = " — what changed since this session's last injection"
+const DELTA_FOOTER = '(generated by sofar — a re-injection: the full digest is `sofar status`)'
+/** Change lines a re-injection lists before it points at `sofar status`. */
+const MAX_CHANGED_LINES = 12
+const CHANGED_TITLE_BUDGET = 160
+
+/**
+ * What changed in the record since the session's last injection
+ * (quieter-layer 2.2): new decisions, new and moved tasks and phases, new
+ * memories — in log and plan order, capped with a pointer. A task or phase
+ * the plan no longer holds is named as removed.
+ */
+export function changedLines(state: InitiativeState, since: InjectionSnapshot): string[] {
+  const out: string[] = []
+  const known = new Set(since.decisions)
+  state.decisions.forEach((d, i) => {
+    if (!known.has(d.id)) out.push(`- new decision [${handleAt(state.decisions, i + 1)}] ${minutiaeHead(d.chose, DECISION_CHOSE_BUDGET)}`)
+  })
+  const phaseWas = new Map(since.phases)
+  const taskWas = new Map(since.tasks)
+  for (const phase of state.phases) {
+    const was = phaseWas.get(phase.name)
+    if (was === undefined) out.push(`- new phase ${clip(phase.name, PHASE_LINE_BUDGET)} [${phase.status}]`)
+    else if (was !== phase.status) out.push(`- phase ${clip(phase.name, PHASE_LINE_BUDGET)}: ${was} → ${phase.status}`)
+    for (const t of phase.tasks) {
+      const tw = taskWas.get(t.id)
+      if (tw === undefined) out.push(`- new task ${clip(`${t.id} ${t.title}`, CHANGED_TITLE_BUDGET)} [${t.status}]`)
+      else if (tw !== t.status) out.push(`- task ${t.id}: ${tw} → ${t.status}`)
+    }
+  }
+  const nowPhases = new Set(state.phases.map((p) => p.name))
+  const nowTasks = new Set(state.phases.flatMap((p) => p.tasks.map((t) => t.id)))
+  for (const [name] of since.phases) if (!nowPhases.has(name)) out.push(`- phase ${clip(name, PHASE_LINE_BUDGET)} removed from the plan`)
+  for (const [id] of since.tasks) if (!nowTasks.has(id)) out.push(`- task ${id} removed from the plan`)
+  for (let i = since.memories; i < state.memories.length; i++) {
+    out.push(`- new memory [M${i + 1}] ${clip(state.memories[i]!.text, MEMORY_HEAD_BUDGET)}`)
+  }
+  if (out.length === 0) return ["Changed since this session's last injection: nothing in the record."]
+  const shown = out.slice(0, MAX_CHANGED_LINES)
+  return [
+    "Changed since this session's last injection:",
+    ...shown,
+    ...(out.length > shown.length ? [`- …and ${out.length - shown.length} more (sofar status)`] : []),
+  ]
+}
+
+/**
+ * The ONE line naming what the digest's scope left out (quieter-layer 2.1):
+ * other records' rules and repo-memory entries that do not bear on the focus
+ * task. Null when nothing was left out. Never a rule itself: it says where
+ * the rest is, so nothing scoping hides becomes unknowable.
+ */
+export function scopeLine(taskId: string | null, rules: number, notes: number, notesTotal: number): string | null {
+  const parts = [
+    ...(rules > 0 ? [`${plural(rules, 'rule')} from other records (\`sofar find <words>\`)`] : []),
+    ...(notes > 0 ? [`${notes} of ${notesTotal} repo-memory notes (.sofar/repo.md)`] : []),
+  ]
+  if (parts.length === 0) return null
+  return `Not shown, scoped to ${taskId ?? 'this work'}: ${parts.join(' and ')}.`
 }
 
 /** A section: fixed lines, or a yielding renderer handed what the cap leaves. */

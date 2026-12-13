@@ -1501,7 +1501,13 @@ one blank line):
    marker. The SessionStart hook strips the `sofar init` stub preamble before
    passing it; a TOP-LEVEL bullet (`- ` or `* ` at column 0, with its
    indented continuation lines) naming `<slug> M<n>` for a memory section 6
-   rendered is dropped as that memory's copy.
+   rendered is dropped as that memory's copy. SCOPED (quieter-layer 2.1,
+   D3) when the trimmed text exceeds the 600-char budget (one that fits
+   renders whole, as before): the text passed is only repo.md's entries that BEAR on the session's work
+   (BEARING below; an entry naming a focus file bears) — an entry is a
+   top-level bullet with its indented continuation, or a paragraph; a
+   heading stays only above a kept entry. The rest is counted in the scope
+   line (item 10).
 8. DECISION INDEX (YIELDING, precedence 4, preferred 1,450 — window ≤1,000
    plus ledger ≤450; §MCP tools gives the line shapes): the ledger's header
    and count pointer are reserved first when a ledger exists, the window
@@ -1525,14 +1531,19 @@ one blank line):
     order. digestState keeps a standing rule's `guard` (digest cache v6).
     Then, in
     the same block, REPO-WIDE RULES (memory-lead 2.2, D8): every OTHER
-    record's in-force rule from the decision-scope tier (§Derived index),
-    under `Repo-wide rules from other records (<shown> of <N>, most relevant
-    first):` as `- [<slug> D<n>] <rule>` with the operator's quote clause
-    (§Rule fidelity); ranked by relevance, ties newest by ts, then handle;
-    whole entries within min(1,200, 2,000 − the own lines' length); then
-    `- …and K more in other records (their decisions.md)`. With no room for
-    one entry the block is the single line `- …and N more from other records
-    (their decisions.md)`. The same words (rule and quote,
+    record's in-force rule from the decision-scope tier (§Derived index)
+    that BEARS on the session's work (quieter-layer 2.1), under `Repo-wide
+    rules from other records that bear on this work (<shown> of <N>):` as
+    `- [<slug> D<n>] <rule>` with the operator's quote clause
+    (§Rule fidelity); ranked by relevance, ties newest by ts, then handle; whole
+    entries within min(1,200, 2,000 − the own lines' length). A rule bears
+    when its `path:` guard matches a focus file or a file token it names is
+    one (or a directory holding one), or by BEARING below. Then ONE scope
+    line, `Not shown, scoped to <task id | this work>: <K> rule(s) from
+    other records (`sofar find <words>`) and <k> of <n> repo-memory notes
+    (.sofar/repo.md).` (either half omitted at zero; no line when nothing
+    was left out): every rule not rendered, and every repo-memory entry item
+    7 dropped. This record's own rules are never scoped. The same words (rule and quote,
     whitespace-collapsed) are one rule: restatements render once as
     `[<slug> D<n>, <slug> D<n>]`, dated by the newest, and a rule this record
     itself holds in force is not repeated; counts are of distinct rules. A
@@ -1549,6 +1560,37 @@ RELEVANCE: the focus is the focus task's title, its phase's name and the next
 action (empty in the lane); an item's score is the number of distinct
 core/lexicon stems (lexicalCounts) it shares with the focus; order is score
 descending, then ordinal descending. A rule's text is its rule and quote.
+
+BEARING (quieter-layer 2.1): among N candidates (other records' rules, or
+repo.md entries), a term DISCRIMINATES when it holds an ASCII letter and at
+most max(2, ⌈N × 0.05⌉) candidates contain it. A candidate bears when its
+file test holds, or it shares at least 2 distinct discriminating terms with
+the focus. A word most rules use names no topic, so it never makes one bear.
+`sofar find` and `sofar status`' sources (each record's decisions.md,
+repo.md) still hold everything scoping leaves out.
+
+RE-INJECTION (quieter-layer 2.2, D2): SessionStart with `source` `compact`
+or `resume` renders against the session's last injection snapshot
+(`.sofar/.index/injected/<session>.json`: v, slug, decision ids, (task,
+status) and (phase, status) pairs, the memory count; written after EVERY
+SessionStart render). The title gains ` — what changed since this session's
+last injection`; after the state lines (item 3) comes `Changed since this
+session's last injection:` with `- new decision [<handle>] <chose head>`,
+`- new phase <name> [<status>]`, `- phase <name>: <was> → <now>`, `- new
+task <id> <title ≤160> [<status>]`, `- task <id>: <was> → <now>`, removed
+phases and tasks (`… removed from the plan`), `- new memory [M<n>] <text
+≤80>`, at most 12, then `- …and N more (sofar status)`; with none, the one
+line `Changed since this session's last injection: nothing in the record.`
+RESTATED: the head and goal, open calls, the close offer, the focus task,
+next action and the state lines, Next ids, the Session line, the notices
+(the commits-by-task line excepted), the merge block, the standing
+constraints with the scope line, and read-back. DROPPED, each one `sofar
+status` away: the brief, travel, elsewhere, last session, the lane's
+recent work, derived and unwritten resume lines, phases, memory, repo
+memory, the decision index, adjacent records and the Git line. The footer
+reads `(generated by sofar — a re-injection: the full digest is \`sofar
+status\`)`. No snapshot, an unreadable one or another record's renders the
+full digest; `startup` and `clear` always do.
 
 YIELD: every fixed and protected block is measured (joined lines plus one
 newline each); the yielding blocks are then rendered in precedence order,

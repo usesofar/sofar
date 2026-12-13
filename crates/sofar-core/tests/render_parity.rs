@@ -119,6 +119,12 @@ fn options_from(value: &Json) -> StatusOptions {
                         ts: opt_str(r, "ts").unwrap_or_default(),
                         rule: opt_str(r, "rule").unwrap_or_default(),
                         quote: opt_str(r, "quote"),
+                        guard: opt_str(r, "guard"),
+                        mentions: r
+                            .get("mentions")
+                            .and_then(Json::as_arr)
+                            .map(|m| m.iter().filter_map(Json::as_str).map(str::to_owned).collect())
+                            .unwrap_or_default(),
                     }
                 })
                 .collect()
@@ -145,6 +151,7 @@ fn options_from(value: &Json) -> StatusOptions {
         )]
         limit: o.get("limit").and_then(Json::as_f64).map(|n| n as usize),
         read_back: o.get("readBack").is_none_or(Json::is_true),
+        since: None,
     }
 }
 

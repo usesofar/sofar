@@ -671,6 +671,10 @@ export interface RepoRule {
   ts: string
   rule: string
   quote?: string
+  /** The rule's `guard`, so the digest can tell whether it bears on the focus files (quieter-layer 2.1). */
+  guard?: string
+  /** The rule's file tokens (ScopedDecision.mentions), for the same test. */
+  mentions?: string[]
 }
 
 /**
@@ -685,7 +689,16 @@ export function repoRules(index: GuardIndex, slug: string, retire = true): RepoR
   for (const d of index.scoped) {
     if (d.rule === undefined || d.initiative === slug) continue
     if (retire && d.superseded_by !== undefined) continue
-    out.push({ id: d.id, initiative: d.initiative, ordinal: d.ordinal, ts: d.ts, rule: d.rule, ...(d.quote !== undefined ? { quote: d.quote } : {}) })
+    out.push({
+      id: d.id,
+      initiative: d.initiative,
+      ordinal: d.ordinal,
+      ts: d.ts,
+      rule: d.rule,
+      ...(d.quote !== undefined ? { quote: d.quote } : {}),
+      ...(d.guard !== undefined ? { guard: d.guard } : {}),
+      ...(d.mentions.length > 0 ? { mentions: d.mentions } : {}),
+    })
   }
   return out
 }
