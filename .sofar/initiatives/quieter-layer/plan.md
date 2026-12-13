@@ -6,12 +6,9 @@ Goal: Make sofar quieter still without losing what it catches: a task-scoped ses
 
 Brief: the operator's words, 95 chars, verbatim in brief.md; `sofar show brief¶<k>` prints one paragraph.
 
-Progress: 0/8 tasks done (0%)
+Progress: 2/8 tasks done (25%)
 
-## MCP upgrade [pending] — 0/2 done
-
-- [ ] 1.1 Move the MCP server from @modelcontextprotocol/sdk v1 to @modelcontextprotocol/server v2: stdio, every sofar_* tool unchanged, and Claude Code, Codex and Cursor still connect (negotiates 2025-11-25 and 2026-07-28)
-- [ ] 1.2 Tool annotations (readOnlyHint, idempotentHint, destructiveHint) on every sofar_* tool and a fixed tools/list order, inside the tool-surface budget
+## MCP upgrade [done] — 2/2 done — its tasks in phases/P1.md
 
 ## Quieter [pending] — 0/5 done
 
@@ -24,3 +21,5 @@ Progress: 0/8 tasks done (0%)
 ## Release [pending] — 0/1 done
 
 - [ ] 3.1 Merge the lanes, A/B against 0.42.0 on a real transcript, release 0.43.0
+
+Next action: Orchestrator: merge ql-mcp into quieter-layer

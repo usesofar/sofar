@@ -5,3 +5,5 @@
 One line per decision, in log order. Its full text — chose, over, because, the operator's words — is in decisions/D<n>.md, or `sofar show D<n>`.
 
 - D1·jqb0 2026-12-13 — chose Move the MCP server to @modelcontextprotocol/server v2
+- D2·yzze 2026-12-13 — chose Raise the Node floor to >=20 (engines, esbuild target node20, README, CLAUDE.md)
+- D3·bsdc 2026-12-13 — chose State all four MCP annotations on every tool: get_state read-only; every write …
