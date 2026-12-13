@@ -451,11 +451,37 @@ export interface ToolInputSchema {
   additionalProperties: false
 }
 
+/**
+ * MCP tool annotations (quieter-layer 1.2, D3). Hints a host reads for
+ * permission and concurrency — e.g. a read-only tool may run in parallel and
+ * unprompted — never sent to the model, so they sit outside the
+ * tool-definition char budget (their own cap is pinned by test). Every field
+ * is stated, because the spec's defaults (destructive, open-world) are the
+ * opposite of what sofar is:
+ *  - destructiveHint false on every write: the log is append-only, so no
+ *    call removes or rewrites recorded history.
+ *  - idempotentHint true for the setters (task, phase, plan full replace):
+ *    the same call again leaves the same state. False where each call adds
+ *    an entry (session start/end, decision, note, memory).
+ *  - openWorldHint false: a tool touches only this repo's record.
+ */
+export interface ToolAnnotations {
+  readOnlyHint: boolean
+  destructiveHint: boolean
+  idempotentHint: boolean
+  openWorldHint: false
+}
+
 export interface ToolDef {
   name: ToolName
   description: string
   inputSchema: ToolInputSchema
+  annotations: ToolAnnotations
 }
+
+const READ: ToolAnnotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+const SET: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+const ADD: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
 
 // Lean tool-definition pass (token-opt 5.2; cut again by r1-fixes 2.4, D13):
 // descriptions are agent-facing contract that hosts without deferred tools
@@ -726,59 +752,70 @@ export const TOOL_INPUT_SCHEMAS: Record<ToolName, ToolInputSchema> = {
   },
 }
 
+// tools/list returns exactly this order, every call and every era (quieter-layer
+// 1.2; the 2026-07-28 spec asks servers for a deterministic order).
 export const TOOL_DEFS: readonly ToolDef[] = [
   {
     name: 'sofar_get_state',
     description:
       'Read an initiative. The digest is what SessionStart injected: never re-read it.',
     inputSchema: TOOL_INPUT_SCHEMAS.sofar_get_state,
+    annotations: READ,
   },
   {
     name: 'sofar_start_session',
     description:
       'Start a work session; returns {session_id}, which later events carry.',
     inputSchema: TOOL_INPUT_SCHEMAS.sofar_start_session,
+    annotations: ADD,
   },
   {
     name: 'sofar_end_session',
     description:
       "Write back once, at wrap-up: summary, the single next action, and the session's unlogged decisions, task and phase changes, memories and notes A returned `parallel_writebacks` lists concurrent sessions with a DIFFERENT next action: reconcile (`peer` is reachable by SendMessage; with `peer_cwd`, confirm first).",
     inputSchema: TOOL_INPUT_SCHEMAS.sofar_end_session,
+    annotations: ADD,
   },
   {
     name: 'sofar_update_task',
     description:
       'Set task status now (task_id `m1,m2` sets several); wrap-up changes ride sofar_end_session.',
     inputSchema: TOOL_INPUT_SCHEMAS.sofar_update_task,
+    annotations: SET,
   },
   {
     name: 'sofar_update_phase',
     description:
       "Set phase status now, or add the phase (add; after = the phase it follows, default last). Wrap-up changes ride sofar_end_session.",
     inputSchema: TOOL_INPUT_SCHEMAS.sofar_update_phase,
+    annotations: SET,
   },
   {
     name: 'sofar_log_decision',
     description:
       'Record a design decision: what was chosen, over what, and why.',
     inputSchema: TOOL_INPUT_SCHEMAS.sofar_log_decision,
+    annotations: ADD,
   },
   {
     name: 'sofar_update_plan',
     description:
       'Full plan replace (goal, brief, phases), not a merge: an omitted status means `pending`, so restate every status you keep. `brief` = the operator\'s roadmap or spec, verbatim, kept if omitted; add to it via sofar_end_session brief_append. To add a task or phase: sofar_update_task with title, sofar_update_phase with add.',
     inputSchema: TOOL_INPUT_SCHEMAS.sofar_update_plan,
+    annotations: SET,
   },
   {
     name: 'sofar_add_note',
     description: 'Append a free-form note to the initiative record.',
     inputSchema: TOOL_INPUT_SCHEMAS.sofar_add_note,
+    annotations: ADD,
   },
   {
     name: 'sofar_remember',
     description:
       'Promote an operational fact to repo memory — a release command, a failure mode, a convention every session must know (decisions: sofar_log_decision). Recorded as `<slug> M<n>`.',
     inputSchema: TOOL_INPUT_SCHEMAS.sofar_remember,
+    annotations: ADD,
   },
 ]
 

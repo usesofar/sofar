@@ -312,6 +312,7 @@ export function createSofarServer(options: CreateSofarServerOptions = {}): Sofar
       description: withActivityGuidance(tool.name, tool.description),
       // Schema-package JSON Schema; v2 types it as JSONValue-only (same bytes).
       inputSchema: tool.inputSchema as unknown as Tool['inputSchema'],
+      annotations: tool.annotations,
       ...(alwaysLoaded.includes(tool.name) ? { _meta: { 'anthropic/alwaysLoad': true } } : {}),
     })),
   }))

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { findFrom } from '../src/core/index-reach'
 import { recordRoot } from '../src/core/git'
 import { describe, expect, it } from 'vitest'
-import { TOOL_INPUT_SCHEMAS, TOOL_NAMES, type ToolName } from '@sofar/schema/tool-inputs'
+import { TOOL_DEFS, TOOL_INPUT_SCHEMAS, TOOL_NAMES, type ToolName } from '@sofar/schema/tool-inputs'
 import { ALWAYS_LOADED_TOOLS, createSofarServer, SERVER_INSTRUCTIONS, SERVER_NAME, serverInstructions } from '../src/mcp/server'
 import { PROTOCOL_BLOCK, PROTOCOL_BLOCK_V13, SHIPPED_PROTOCOL_BLOCKS } from '../src/cli/init'
 import { foldLog, type InitiativeState } from '../src/core/fold'
@@ -23,6 +23,19 @@ describe('MCP server skeleton (2.1)', () => {
       // schemas served verbatim from @sofar/schema — the only schema home
       expect(tool.inputSchema).toEqual(TOOL_INPUT_SCHEMAS[tool.name as ToolName])
     }
+    await client.close()
+  })
+
+  it('serves every tool\'s annotations, in one fixed order on every list (quieter-layer 1.2)', async () => {
+    const { client } = await connectServer(makeRepoFixture().root)
+    const first = (await client.listTools()).tools
+    const again = (await client.listTools()).tools
+    expect(again).toEqual(first)
+    expect(first.map((t) => t.name)).toEqual(TOOL_DEFS.map((t) => t.name))
+    for (const tool of first) {
+      expect(tool.annotations).toEqual(TOOL_DEFS.find((t) => t.name === tool.name)!.annotations)
+    }
+    expect(first.find((t) => t.name === 'sofar_get_state')!.annotations!.readOnlyHint).toBe(true)
     await client.close()
   })
 

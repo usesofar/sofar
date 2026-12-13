@@ -6372,6 +6372,15 @@ sofar_start_session.`
   commands. The MCP surface is the nine tools above — TOOL_NAMES — and
   every tool definition together is ≤8,000 chars serialized (name,
   description, inputSchema), pinned by test.
+  Annotations (quieter-layer 1.2, quieter-layer D3): every tool states all four
+  MCP hints. Only sofar_get_state is `readOnlyHint`; every write is
+  `destructiveHint: false` (append-only: no call removes recorded history);
+  `idempotentHint` holds for the setters sofar_update_task, sofar_update_phase
+  and sofar_update_plan, and not for the calls that add an entry; every tool is
+  `openWorldHint: false`. Hosts read annotations for permission and
+  concurrency, never for the model, so they sit outside the char budget above
+  under their own ≤1,000-char cap. tools/list returns the tools in TOOL_NAMES
+  order on every call and in both protocol eras.
 Every tool = validate payload → append event → regenerate projections →
 return. No tool mutates state except via an event (sofar_get_state is a read
 and appends nothing).

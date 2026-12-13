@@ -135,7 +135,7 @@ describe('the MCP surface (A2, O10)', () => {
 })
 
 /** sha256 prefix of tools/list as `sofar mcp` serves it — update deliberately. */
-const TOOLS_LIST_HASH = '597b5080d4bbb8be' // scope-baseline D5: rulings on the write-back, answers on log_decision
+const TOOLS_LIST_HASH = '68c263c78fd1cc90' // quieter-layer 1.2: annotations on every tool (was 597b5080d4bbb8be, scope-baseline D5)
 
 describe('per-host digest budgets (A2)', () => {
   it('Claude Code keeps 6,000; Codex 4,000; Cursor 3,000; SOFAR_PAYLOAD=v034 gives every host 6,000', () => {
