@@ -6,24 +6,16 @@ Goal: Make sofar quieter still without losing what it catches: a task-scoped ses
 
 Brief: the operator's words, 95 chars, verbatim in brief.md; `sofar show brief¶<k>` prints one paragraph.
 
-Progress: 6/8 tasks done (75%)
-Progress: 1/8 tasks done (12%)
+Progress: 7/8 tasks done (87%)
 
 ## MCP upgrade [done] — 2/2 done — its tasks in phases/P1.md
 
-## Quieter [pending] — 4/5 done
+## Quieter [pending] — 5/5 done
 
 - [x] 2.1 SessionStart digest scoped to the session's work: rules and memories from other records only where they bear on the active task or its paths; both engines
 - [x] 2.2 compact and resume re-inject only what changed since the session's last injection, not the full digest; both engines
 - [x] 2.3 Edit notices drop the '…and more' overflow line; the reach stays one `sofar find` away; both engines
 - [x] 2.4 The UserPromptSubmit status line only when something changed since the last prompt; both engines
-- [ ] 2.5 sofar doctor warns when another Node install on the machine holds an older global sofar.sh
-## Quieter [pending] — 1/5 done
-
-- [ ] 2.1 SessionStart digest scoped to the session's work: rules and memories from other records only where they bear on the active task or its paths; both engines
-- [ ] 2.2 compact and resume re-inject only what changed since the session's last injection, not the full digest; both engines
-- [ ] 2.3 Edit notices drop the '…and more' overflow line; the reach stays one `sofar find` away; both engines
-- [ ] 2.4 The UserPromptSubmit status line only when something changed since the last prompt; both engines
 - [x] 2.5 sofar doctor warns when another Node install on the machine holds an older global sofar.sh
 
 ## Release [pending] — 0/1 done
@@ -31,4 +23,3 @@ Progress: 1/8 tasks done (12%)
 - [ ] 3.1 Merge the lanes, A/B against 0.42.0 on a real transcript, release 0.43.0
 
 Next action: Merge ql-digest back into quieter-layer
-Next action: Orchestrator: merge ql-doctor into quieter-layer
