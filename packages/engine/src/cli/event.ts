@@ -84,12 +84,15 @@ import {
   addTold,
   clearTold,
   debtBand,
+  deferAsks,
   entryToldKey,
   fragmentEpoch,
   pointToldKey,
+  readNoticesEnabled,
   readTold,
   renderedEntryIds,
   setFragment,
+  takeAsks,
   toldKey,
   toldLinesEnabled,
   updateTold,
@@ -126,8 +129,8 @@ import { worktreeLeads } from '../core/record-copies'
 import { abandonEnabled, SESSION_IDLE_MS, sessionsLoggedSince } from '../core/abandoned'
 import { worktreeLeadsNotice } from '../projections/templates/copies'
 import { copyLagGuard } from '../mcp/copy-lag'
-import { fileInlineWriteback } from '../mcp/inline-writeback'
-import { finalReplyText, writebackMode, writebackModeFor, type WritebackMode } from '../core/inline-block'
+import { fileDerivedWriteback, fileInlineWriteback } from '../mcp/inline-writeback'
+import { finalReplyText, stopQuiet, writebackMode, writebackModeFor, type WritebackMode } from '../core/inline-block'
 import {
   createToolContext,
   homeInitiative,
@@ -1098,6 +1101,8 @@ export function handleSessionStart(rootDir: string, input: string, declared?: Ho
       // The host's digest budget (r4-fixes A2): Claude Code 6,000, Codex
       // 4,000, Cursor 3,000; every host 6,000 under SOFAR_PAYLOAD=v034.
       ...(digestLimit(host.tool) !== STATUS_CHAR_LIMIT ? { limit: digestLimit(host.tool) } : {}),
+      // No read-back under the quiet default (invisible-layer 1.4, D1).
+      ...(stopQuiet() ? { readBack: false } : {}),
     })
     // The size half of a memory-use signal (self-improve 1.2): how many bytes
     // this hook put in front of the model, and how many of them were repo
@@ -1685,6 +1690,9 @@ export function handleStop(
     // Claude Code runs it by default (r4-fixes H5).
     const mode = writebackModeFor((host ?? hookHost(hook)).tool)
     const inline = mode === 'inline'
+    // The quiet Stop (invisible-layer D1) holds nothing, so it has no loop to
+    // guard: a Stop another hook held still files and defers.
+    if (stopQuiet()) return quietStop(rootDir, hook, host, inline)
     if (held && !inline) return { ...OK }
 
     const sessionId = strField(hook, 'session_id')
@@ -1779,6 +1787,47 @@ export function handleStop(
   } catch {
     return { ...OK }
   }
+}
+
+/**
+ * The quiet Stop (invisible-layer 1.1, 1.3; D1): exit 0, nothing on stdout,
+ * whatever the session owes. The in-band block files as final (no repair
+ * ask). A session that still owes a write-back gets one derived from its
+ * final reply. What the strict Stop would hold for — the test gate's asks,
+ * the merge and link asks — and what the filing tells the agent wait for the
+ * next prompt's context (`deferAsks`), each told once. Guard crossings and
+ * decision checks do not ride here: they are told at the edit, at the
+ * commit, and in `sofar review`.
+ */
+function quietStop(rootDir: string, hook: Record<string, unknown>, host: HookHost | undefined, inline: boolean): HookResult {
+  const sessionId = strField(hook, 'session_id')
+  if (sessionId === null) return { ...OK }
+  const bound = resolveBound(rootDir, sessionId)
+  if (bound === null) return { ...OK }
+  const { ctx, slug } = bound
+  if (slug === QUICK_LANE) return { ...OK }
+  const isCursor = (host ?? hookHost(hook)).tool === 'cursor'
+  const filing = inline ? fileInlineWriteback(ctx, slug, sessionId, finalReplyText(hook, isCursor), true) : null
+  const state = ctx.foldState(slug)
+  const session = state.sessions.find((s) => s.id === sessionId)
+  if (session === undefined) return { ...OK }
+  const asks: string[] = [...(filing?.lines ?? [])]
+  let owes = session.summary === undefined
+  if (owes) {
+    try {
+      owes = sessionDebt(state, session) !== 0
+    } catch {
+      // Fail closed: an unreadable debt still files the write-back.
+    }
+  }
+  if (owes) asks.push(...fileDerivedWriteback(ctx, slug, sessionId, finalReplyText(hook, isCursor)))
+  const outcomesKnown = postToolProvesSuccess(host ?? hookHost(hook))
+  const gate = enforceEnabled() ? stopGateFor(rootDir, ctx.sofarDir, slug, state, session, outcomesKnown) : null
+  if (gate?.blocks === true) asks.unshift(...gate.lines)
+  if (mergeBlockEnabled()) asks.push(...stopMergeLines(rootDir, state, session))
+  if (linkAskEnabled()) asks.push(...stopLinkLines(state, sessionId, retireEnabled() ? retiredOrdinals(state) : new Set<number>()))
+  deferAsks(ctx.sofarDir, sessionId, asks)
+  return { ...OK }
 }
 
 /** What a failure hold Stop already made says the next time, holding nothing (felt-latency L8). */
@@ -2800,6 +2849,9 @@ function scopeNotice(
   options: { lastTouch?: boolean; bound?: boolean } = {},
 ): string[] {
   try {
+    // A read tells nothing unless SOFAR_READ_NOTICES=on (invisible-layer 1.4,
+    // D1): the edit is where a rule bears, and where it is told.
+    if (!readNoticesEnabled()) subjects = subjects.filter((s) => s.edit || s.domain !== 'path')
     const index = refreshGuards(sofarDir)
     const memories = memorySurfacingEnabled() ? index.memories : []
     if ((index.scoped.length === 0 && memories.length === 0) || subjects.length === 0) return []
@@ -3570,7 +3622,9 @@ export function handleUserPrompt(rootDir: string, input: string, declared?: Hook
     // speak to.
     // Silent in the quick lane (r1-fixes 2.6, D14): there is no write-back to
     // nudge toward, and the Stop gate the line warns about never fires there.
-    const debt = slug === QUICK_LANE ? 0 : sessionDebt(state, me)
+    // Nor under the quiet Stop (invisible-layer D1), which files the write-back
+    // itself: a nudge toward one would be the turn the quiet Stop saves.
+    const debt = slug === QUICK_LANE || stopQuiet() ? 0 : sessionDebt(state, me)
     // Told once per band (r4-fixes A4): 5, 10, 20, 40 … unwritten events; a
     // write-back below the floor forgets the band, so the next climb re-tells.
     let nudge = debt >= NUDGE_DRIFT_MIN
@@ -3602,6 +3656,9 @@ export function handleUserPrompt(rootDir: string, input: string, declared?: Hook
     if (map !== null) lines.push(map)
     if (keep !== null) lines.push(keep)
     if (paged !== null) lines.push(paged)
+    // What the last quiet Stop left for this prompt (invisible-layer 1.3):
+    // the asks a strict Stop would have held for, behind only the carrier.
+    lines.unshift(...takeAsks(ctx.sofarDir, sessionId))
     if (carriedLine !== null) lines.unshift(carriedLine)
 
     return withSessionTitle('user-prompt', lines.length === 0 ? { ...OK } : { ...OK, stdout: lines.join('\n') }, title)

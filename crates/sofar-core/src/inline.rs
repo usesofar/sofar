@@ -58,6 +58,13 @@ fn inline_for(tool: &str, set: Option<&std::ffi::OsStr>) -> bool {
     }
 }
 
+/// `stopQuiet` (invisible-layer D1): the Stop holds nothing unless
+/// `SOFAR_STOP=strict`, 0.41's hold, which `sofar drive` sets.
+#[must_use]
+pub fn stop_quiet() -> bool {
+    std::env::var("SOFAR_STOP").map_or(true, |v| !v.trim().eq_ignore_ascii_case("strict"))
+}
+
 /// `stashName`: a host session id as a file name — every UTF-16 unit outside
 /// `[A-Za-z0-9._-]` becomes `_`, as JavaScript's replace does.
 #[must_use]
@@ -252,6 +259,44 @@ pub fn hand_back(
         stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
         stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
     })
+}
+
+/// The quiet Stop's hand-off (invisible-layer 1.1): the TypeScript engine
+/// files the block or the derived write-back after the core has answered, in
+/// its own process group, so the host never waits on node or on the filing.
+/// False when it could not start; the session's write-back then waits for the
+/// next one, as an unwritten session does.
+#[must_use]
+pub fn hand_off(hook: Hook, root: &Path, input: &str, declared: Option<Declared>) -> bool {
+    let (program, lead) = typescript_cli();
+    let host: &[&str] = match declared {
+        Some(Declared::Codex) => &["--host", "codex"],
+        None => &[],
+    };
+    let mut command = Command::new(program);
+    command
+        .args(lead)
+        .arg("event")
+        .arg(hook.name())
+        .args(host)
+        .arg("--root")
+        .arg(root)
+        .env("SOFAR_CORE", "0")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt as _;
+        command.process_group(0);
+    }
+    let Ok(mut child) = command.spawn() else {
+        return false;
+    };
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(input.as_bytes());
+    }
+    true
 }
 
 /// The whole decision for `main`: the TypeScript engine's answer when this

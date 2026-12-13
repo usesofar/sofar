@@ -1,5 +1,5 @@
 import { withActivityGuidance } from '../core/derived'
-import { writebackMode, writebackModeFor, type WritebackMode } from '../core/inline-block'
+import { stopQuiet, writebackMode, writebackModeFor, type WritebackMode } from '../core/inline-block'
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import {
@@ -64,6 +64,16 @@ export const SERVER_VERSION = version
  */
 export const ALWAYS_LOADED_TOOLS = ['sofar_end_session'] as const
 
+/**
+ * The tools this server marks always-loaded. None under the quiet Stop
+ * (invisible-layer 1.5, D1): the write-back is filed from the final reply, so
+ * sofar_end_session's 2.1 KB need not ride every request of a session that
+ * may never call it; SOFAR_STOP=strict, and so `sofar drive`, keeps it.
+ */
+export function alwaysLoadedTools(quiet: boolean = stopQuiet()): readonly string[] {
+  return quiet ? [] : ALWAYS_LOADED_TOOLS
+}
+
 /** The three operations that left the tool list for the CLI (r1-fixes 2.4, D13). */
 const CLI_OPERATIONS =
   'Reviews, closing and reach queries are CLI: `sofar review` (the packet ends with the command that records the verdict), `sofar close`, `sofar find <seed>`.'
@@ -90,7 +100,9 @@ export function serverInstructions(
   // in the block that rides the same calls; say where the loop is, once.
   if (adopted && mode === 'tool' && tools === null && blockInstalled) {
     return [
-      "sofar keeps this repo's work record; this session is adopted, and its loop is the sofar protocol block in CLAUDE.md. Load sofar tools other than sofar_end_session only when needed.",
+      stopQuiet()
+        ? "sofar keeps this repo's work record; this session is adopted, and its loop is the sofar protocol block in CLAUDE.md. Load sofar tools only when needed."
+        : "sofar keeps this repo's work record; this session is adopted, and its loop is the sofar protocol block in CLAUDE.md. Load sofar tools other than sofar_end_session only when needed.",
       CLI_OPERATIONS,
     ].join('\n')
   }
@@ -285,7 +297,7 @@ export function createSofarServer(options: CreateSofarServerOptions = {}): Sofar
       ),
     },
   )
-  const alwaysLoaded: readonly string[] = ALWAYS_LOADED_TOOLS
+  const alwaysLoaded = alwaysLoadedTools()
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: TOOL_DEFS.map((tool) => ({

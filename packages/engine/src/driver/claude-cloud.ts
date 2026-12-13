@@ -377,7 +377,7 @@ export class ClaudeCloudSession implements AgentSession {
       }
       // The block files through the local Stop hook, final on its one call.
       const hook = { session_id: this.sessionId, cwd, hook_event_name: 'Stop', stop_hook_active: true, last_assistant_message: seen.finalText ?? '' }
-      await run(sofar, ['event', 'stop'], cwd, { ...this.env, SOFAR_WRITEBACK: 'inline' }, JSON.stringify(hook))
+      await run(sofar, ['event', 'stop'], cwd, { ...this.env, SOFAR_WRITEBACK: 'inline', SOFAR_STOP: 'strict' }, JSON.stringify(hook))
       this.done = true
       rmSync(marker, { force: true })
       return { code: 0, session_id: this.sessionId, ...(notes.length > 0 ? { stderr_tail: notes.join('\n') } : {}) }

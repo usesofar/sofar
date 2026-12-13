@@ -966,7 +966,8 @@ pub fn handle_user_prompt(root: &Path, input: &str) -> CmdResult {
         lines.push(line);
     }
     lines.extend(landed_notice(&layout, &slug, session_id, git.as_ref()));
-    let debt = if slug == QUICK_LANE {
+    // Nor under the quiet Stop (invisible-layer D1), which files the write-back itself.
+    let debt = if slug == QUICK_LANE || crate::inline::stop_quiet() {
         0
     } else {
         session_debt(&state, me)
@@ -989,6 +990,8 @@ pub fn handle_user_prompt(root: &Path, input: &str) -> CmdResult {
     lines.extend(map);
     lines.extend(keep);
     lines.extend(paged);
+    // What the last quiet Stop left for this prompt (invisible-layer 1.3).
+    lines.splice(0..0, crate::told::take_asks(&layout, session_id));
     lines.splice(0..0, carried_line); // the carrier's line leads (B14)
     let result = if lines.is_empty() {
         silent()
@@ -1118,6 +1121,55 @@ fn prompt_title(
         ),
         layout,
     )
+}
+
+/// The quiet Stop (`quietStop`, invisible-layer 1.1, 1.3; D1): the core
+/// answers silent at once. True when the session owes a write-back: the
+/// TypeScript engine derives and files it, and leaves its own asks, after the
+/// core has answered (`inline::hand_off`). Else the asks a strict Stop would
+/// hold for — the test gate's, the merge and link asks — wait for the next
+/// prompt's context (`told::defer_asks`).
+#[must_use]
+pub fn quiet_stop(root: &Path, input: &str) -> bool {
+    let layout = Layout::new(root);
+    let hook = parse_hook(input);
+    let Some(session_id) = str_field(&hook, "session_id") else {
+        return false;
+    };
+    let Some(slug) = resolve_bound(&layout, session_id) else {
+        return false;
+    };
+    if slug == QUICK_LANE {
+        return false;
+    }
+    let state = fold_state(&layout, &slug);
+    let Some(session) = state.sessions.iter().find(|s| s.id == session_id) else {
+        return false;
+    };
+    if session.summary.is_none() && session_debt(&state, session) != 0 {
+        return true;
+    }
+    let mut asks: Vec<String> = Vec::new();
+    if crate::checks::enforce_enabled() {
+        let outcomes_known = crate::post_tool::post_tool_proves_success(hook_host(&hook).tool);
+        let gate = stop_gate_for(root, &layout, &slug, &state, session, outcomes_known);
+        if gate.blocks {
+            asks.extend(gate.lines);
+        }
+    }
+    if crate::merge::merge_block_enabled() {
+        asks.extend(stop_merge_lines(root, &state, session));
+    }
+    if link_ask_enabled() {
+        let retired = if retire_enabled() {
+            retired_ordinals(&state)
+        } else {
+            Vec::new()
+        };
+        asks.extend(stop_link_lines(&state, session_id, &retired));
+    }
+    crate::told::defer_asks(&layout, session_id, &asks);
+    false
 }
 
 /// `handleStop`: exit 2 with the block on stderr when this session owes a

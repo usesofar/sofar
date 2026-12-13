@@ -1044,12 +1044,17 @@ It never creates the quick lane either (r1-fixes D14 creates it on the first
 captured EDIT), so on an unbound branch a read still surfaces, with every
 handle qualified, and nothing is written.
 
-Matchers: Claude Code `PostToolUse` is `Edit|Write|MultiEdit|Bash|Read|Grep`;
-Cursor `postToolUse` is `Shell|Write|Read`; Codex stays `Bash|apply_patch`,
+Off by default since invisible-layer 1.4 (§Quiet Stop): `SOFAR_READ_NOTICES=on`
+turns it on. Matchers follow the switch as `sofar init` sees it: on, Claude
+Code `PostToolUse` is `Edit|Write|MultiEdit|Bash|Read|Grep` and Cursor
+`postToolUse` `Shell|Write|Read`; off, `Edit|Write|MultiEdit|Bash` and
+`Shell|Write`, so a read spawns no hook. Codex stays `Bash|apply_patch`,
 because it reads through its shell. The PostToolUseFailure matchers are
-unchanged. `sofar init` widens an entry of ours that still carries a matcher
-an earlier sofar shipped (`Edit|Write|MultiEdit|Bash`, Cursor's
-`Shell|Write`) in place, and leaves any other matcher, the user's, alone.
+unchanged; that entry runs `async: true` on Claude Code (capture only, it
+answers nothing), and `sofar init` adds the key to an entry of ours that
+lacks it. `sofar init` moves an entry of ours that carries any matcher a sofar
+shipped to this run's in place, and leaves any other matcher, the user's,
+alone.
 
 **Candidates** are in-force decisions and memories from EVERY initiative, in
 four tiers:
@@ -1537,8 +1542,8 @@ one blank line):
     omitted when the index is unreadable or no other record holds a rule, so
     a one-record repo renders byte-identically. Read-back renders when
     either list does.
-11. `Read-back: …` (PROTECTED; unchanged condition), then the footer
-    (PROTECTED).
+11. `Read-back: …` (PROTECTED; unchanged condition, and not under the quiet
+    Stop's `readBack: false`, §Quiet Stop), then the footer (PROTECTED).
 
 RELEVANCE: the focus is the focus task's title, its phase's name and the next
 action (empty in the lane); an item's score is the number of distinct
@@ -5789,8 +5794,8 @@ Claude, two per first use on Cursor (the schema fetch, then the call).
   any quote (r3-fixes 2.8); one never captured files the decision without a
   quote and a `warnings` line. Round 4's 94 write-backs held 200 decisions,
   17 of them over the cap.
-- THE HOLD: a session that owes a write-back and whose reply has no block is
-  held with `Write back to the sofar record before finishing: end your reply
+- THE HOLD (under `SOFAR_STOP=strict` only; §Quiet Stop): a session that
+  owes a write-back and whose reply has no block is held with `Write back to the sofar record before finishing: end your reply
   with a ```sofar block — {"summary":"…","next_action":"…"} plus any tasks,
   decisions, memories, notes — or call sofar_end_session.` (Codex: the same,
   ending `or call sofar_end_session with session_id <id>.`) — the
@@ -5818,6 +5823,63 @@ Claude, two per first use on Cursor (the schema fetch, then the call).
   `claude -p`'s result; a harness parsing that result skips it. The protocol
   blocks (CLAUDE.md, AGENTS.md, the Cursor rule) teach it: last, compact, one
   block, `because` ≤ 280 chars, quotes by prompt id.
+
+## Quiet Stop
+invisible-layer D1 (1.1–1.5). Sofar is an invisible layer: an interactive
+session's Stop never continues the turn, and nothing is injected that the
+session did not need. 80 measured sessions ran their hooks in 21–96 ms p50,
+yet 1,638 of 3,446 stops carried output that continued the turn (about 13 h
+of model time), on top of about five model-written write-backs a session.
+
+- SWITCH: `SOFAR_STOP=quiet` (the default; any value but `strict`) or
+  `strict`. `strict` is 0.41 exactly: THE HOLD, the gate and the merge, link
+  and test-loss asks hold as before (§In-band write-back, §Hooks), and it is
+  the ablation arm. `sofar drive` and the claude-cloud driver set `strict` for the
+  sessions they run: an unattended session has no next prompt to carry an ask
+  and no operator to read a derived write-back.
+- THE QUIET STOP (cli/event.ts quietStop): exit 0, no stdout, no stderr, on
+  every host. An in-band block is filed as by the strict Stop, final at once
+  (there is no repair ask to make). A session that still owes a write-back
+  (no `session_ended` of its own and a debt above zero) gets a DERIVED one,
+  filed through sofar_end_session's path as a block's would be.
+- DERIVED WRITE-BACK (core/inline-block.ts deriveWriteBack), from Stop's
+  `last_assistant_message`, fenced code skipped. Each line is read plain: list
+  marks, headings, `>`, `**`/`__` and a leading `→` or `⚠` dropped. The
+  SUMMARY is the first paragraph, its lines joined by spaces, cut at a word
+  boundary to 600 chars with `…`. The NEXT ACTION is the text after the last
+  line that starts `Next`, `Next action(s)` or `Next step(s)` followed by `:`,
+  `—`, `–` or `-` (or the line after one that ends there), else the last
+  non-empty line that is not the summary, cut to 300. With no reply text the
+  summary is `Edited <files>` from the captured activity, or `Session ended
+  with no reply text to summarize`, and the next action `Resume from this
+  summary`. A session that wrote back itself is never overwritten; a later
+  Stop of a session the derived write-back settled files nothing.
+- DEFERRED ASKS (core/told.ts deferAsks/takeAsks): the lines a strict Stop
+  would hold or warn with (a block's filing problems, the test and check
+  gate, the merge and link asks) go to
+  `.sofar/.index/asks/<session>.json`, `{"v":1,"asks":[…]}` plus a newline,
+  each recorded in the told set under `?<line>` so a context is asked once.
+  The next UserPromptSubmit prepends them to its context, ahead of the
+  carried line, and removes the file. The session id `cli` defers nothing.
+- NO DEBT NUDGE: UserPromptSubmit's `unwritten events in THIS session` line
+  is not rendered under the quiet Stop; the derived write-back settles it.
+- BOTH ENGINES: the native core answers a quiet Stop itself (exit 0, nothing
+  printed). When the payload may carry a block (the handoff test in
+  §In-band write-back) or the session owes a write-back, it starts `<cli> event stop
+  --root <root>` with `SOFAR_CORE=0` DETACHED (its own process group, stdout
+  and stderr discarded), writes the payload to its stdin and returns without
+  waiting; otherwise it defers the asks itself, in TypeScript's bytes.
+- READ NOTICES OFF: read-time surfacing (§Read-time surfacing) is off unless
+  `SOFAR_READ_NOTICES` is `on` (also `1`, `true`): a path a call only read is not a subject, in
+  PostToolUse and PostToolBatch alike, in both engines. Edits and commands
+  still surface their rules.
+- LEAN CONTEXT: the SessionStart digest renders no read-back line under the
+  quiet Stop (StatusOptions `readBack: false`, passed by the hook; templates
+  read no env). The MCP server marks no tool always-loaded, and CLAUDE.md
+  carries the V16 block, whose BEFORE FINISHING asks no call: the write-back
+  is filed from the final reply, and sofar_end_session is for what a reply
+  cannot carry (decisions, task and phase changes, memories, notes). Under
+  `strict`, sofar_end_session stays always-loaded and the block is V15.
 
 ## MCP tools (server name: sofar)
 
@@ -5899,7 +5961,8 @@ logs at or after the pointer's ts whose newest event is not its
 nothing is pinned and the agent is asked to call sofar_start_session, as
 before. The serve daemon never passes the flag; tests opt in. Off by
 `SOFAR_ADOPT=off`. tools/list carries
-`_meta: {"anthropic/alwaysLoad": true}` on ALWAYS_LOADED_TOOLS —
+`_meta: {"anthropic/alwaysLoad": true}` on ALWAYS_LOADED_TOOLS under
+`SOFAR_STOP=strict` (none under the quiet default, §Quiet Stop) —
 sofar_end_session alone since felt-latency D2, which deferred
 sofar_log_decision; the write-back's `decisions` description names its
 fields — which Claude Code honours by skipping tool-search deferral for that
@@ -6758,6 +6821,10 @@ a headless Cursor session. Codex runs its own six copies from .codex/hooks.json,
 context carriers). Codex runs them only in a project it trusts, and only
 after the operator trusts each entry in `/hooks`; anywhere else nothing below
 fires, and a Codex session is Tier 3 (§Host tiers).
+
+Every Stop hold and ask below is the `SOFAR_STOP=strict` arm's. By default
+the Stop holds nothing and prints nothing: its write-back is derived and its
+asks ride the next prompt (§Quiet Stop).
 
 Every shim routes before it execs, and only routes (BD4): to the native core
 activated for this user when `SOFAR_CORE` is unset (r4-fixes A12:
@@ -11010,9 +11077,10 @@ stay the underlying derivation's, and exit codes are styling-independent.
   Stored relevance reorders within a tier and never lifts a mention over a
   guard. The scope tier's supersession marks and retired set equal the fold's,
   and heads rendered from its 120-char prefix equal heads of the whole text.
-  `sofar init` writes `Edit|Write|MultiEdit|Bash|Read|Grep` (Cursor:
-  `Shell|Write|Read`), widens our pre-2.1 matcher in place, and keeps a
-  user's. Tests: test/read-surfacing.test.ts, test/guard-point-of-use.test.ts,
+  With `SOFAR_READ_NOTICES=on`, `sofar init` writes
+  `Edit|Write|MultiEdit|Bash|Read|Grep` (Cursor: `Shell|Write|Read`), widens
+  our pre-2.1 matcher in place, and keeps a user's (invisible-layer 1.4 made
+  the switch). Tests: test/read-surfacing.test.ts, test/guard-point-of-use.test.ts,
   test/init.test.ts.
 - **Repo-wide rules and cross-record reversal (memory-lead 2.2):** with a
   rule in bucket-list, SessionStart and sofar_get_state for trips render

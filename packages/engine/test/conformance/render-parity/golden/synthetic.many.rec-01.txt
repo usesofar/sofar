@@ -1,4 +1,4 @@
-== options (26998 bytes) ==
+== options (27021 bytes) ==
 {
   "plain": {},
   "hook": {
@@ -54,7 +54,8 @@
   },
   "quiet": {
     "activity": false,
-    "sessionId": " quiet-session\t"
+    "sessionId": " quiet-session\t",
+    "readBack": false
   },
   "cap": {
     "sessionId": "rec-01-session",

@@ -17,15 +17,15 @@ use sofar_core::cli::Hook;
 use sofar_core::cli::{Color, Declared, Dispatch, Owned, dispatch};
 use sofar_core::fold_cli::{CmdResult, run_fold};
 use sofar_core::hook::read_stdin;
-use sofar_core::host::for_host;
-use sofar_core::inline::{hand_back, handed_back};
+use sofar_core::host::{for_host, with_declared};
+use sofar_core::inline::{hand_back, hand_off, handed_back, hands_back, stop_quiet};
 use sofar_core::post_tool::{handle_post_tool, handle_post_tool_failure};
 use sofar_core::resolve::resolve_root;
 use sofar_core::session_start::handle_session_start;
 use sofar_core::status_cli::{run_status, with_update_notice};
 use sofar_core::statusline::run_statusline;
 use sofar_core::update_cache::refresh_due;
-use sofar_core::user_prompt::{handle_session_end, handle_stop, handle_user_prompt};
+use sofar_core::user_prompt::{handle_session_end, handle_stop, handle_user_prompt, quiet_stop};
 
 /// `mirror` in cli/index.ts: stdout verbatim, stderr with one trailing newline.
 fn mirror(result: &CmdResult) -> ExitCode {
@@ -112,6 +112,24 @@ fn closing_hook(
 ) -> ExitCode {
     let root = resolve_root(root);
     let input = read_stdin();
+    // The quiet Stop (invisible-layer D1) answers silent at once; a block to
+    // file or a write-back to derive goes to the TypeScript engine after it.
+    if matches!(hook, Hook::Stop) && stop_quiet() {
+        let carries = with_declared(host, || hands_back(hook, &root, &input));
+        let owes = std::cell::Cell::new(false);
+        let result = for_host(hook, host, &input, |input| {
+            owes.set(!carries && quiet_stop(&root, input));
+            CmdResult {
+                exit_code: 0,
+                stdout: String::new(),
+                stderr: String::new(),
+            }
+        });
+        if carries || owes.get() {
+            let _ = hand_off(hook, &root, &input, host);
+        }
+        return mirror(&result);
+    }
     if let Some(result) = handed_back(hook, &root, &input, host) {
         return mirror(&result);
     }

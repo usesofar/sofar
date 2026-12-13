@@ -202,9 +202,12 @@ const SHIMS: ShimCase[] = [
 // The pin times a shim in an ordinary session: a run under `sofar drive` or
 // inside an agent would otherwise hand the shim its SOFAR_DRIVE_* / CLAUDE*
 // env and time the driven path instead (linked-context M1).
-const shimEnv = Object.fromEntries(
-  Object.entries(process.env).filter(([k]) => !/^(SOFAR_|CLAUDE)/.test(k)),
-)
+// It times the strict Stop's hold (invisible-layer 1.1): the quiet default
+// exits 0 at once, a native core hands its filing off detached.
+const shimEnv = {
+  ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(SOFAR_|CLAUDE)/.test(k))),
+  SOFAR_STOP: 'strict',
+}
 
 function spawnShim(subcommand: string, stdin: Record<string, unknown>): { ms: number; status: number | null } {
   const startedAt = performance.now()

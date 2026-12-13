@@ -47,6 +47,7 @@ import {
   PROTOCOL_BLOCK_V13,
   PROTOCOL_BLOCK_V14,
   PROTOCOL_BLOCK_V15,
+  PROTOCOL_BLOCK_V16,
   INLINE_WRITEBACK,
   INLINE_WRITEBACK_AGENTS,
   protocolBlock,
@@ -181,8 +182,9 @@ describe('sofar init on a fresh repo', () => {
       PostToolUseFailure: [
         {
           matcher: 'Edit|Write|MultiEdit|Bash',
+          // Capture only, so off the turn (invisible-layer 1.2).
           hooks: [
-            { type: 'command', command: '$CLAUDE_PROJECT_DIR/.claude/hooks/post-tool-use-failure.sh' },
+            { type: 'command', command: '$CLAUDE_PROJECT_DIR/.claude/hooks/post-tool-use-failure.sh', async: true },
           ],
         },
       ],
@@ -822,7 +824,7 @@ describe('re-homing instruction (session-orientation 1.1)', () => {
     const claude = INLINE_WRITEBACK.claude
     expect(back(PROTOCOL_BLOCK, [claude.start, claude.during, claude.finish])).toBe(PROTOCOL_BLOCK_V13)
     expect(back(AGENTS_PROTOCOL_BLOCK, [INLINE_WRITEBACK_AGENTS.block, INLINE_WRITEBACK_AGENTS.finish])).toBe(AGENTS_PROTOCOL_BLOCK_V13)
-    expect(SHIPPED_PROTOCOL_BLOCKS.at(-1)).toBe(PROTOCOL_BLOCK_V15)
+    expect(SHIPPED_PROTOCOL_BLOCKS).toContain(PROTOCOL_BLOCK_V15)
     expect(SHIPPED_AGENTS_PROTOCOL_BLOCKS.at(-1)).toBe(AGENTS_PROTOCOL_BLOCK_V13)
     expect(protocolBlock('tool')).toBe(PROTOCOL_BLOCK_V15)
     expect(agentsProtocolBlock('tool')).toBe(AGENTS_PROTOCOL_BLOCK_V13)
@@ -860,6 +862,22 @@ describe('re-homing instruction (session-orientation 1.1)', () => {
     expect(PROTOCOL_BLOCK).not.toContain(PAGED_POINTER)
     expect(classifyProtocolBlock(PROTOCOL_BLOCK_V14, protocolBlock('tool'), shippedProtocolBlocks('tool'))).toBe('stale')
     expect(classifyProtocolBlock(PROTOCOL_BLOCK_V15, protocolBlock('inline'), shippedProtocolBlocks('inline'))).toBe('stale')
+  })
+
+  it('V16 (invisible-layer 1.5) is the quiet Stop\'s block: V15 with BEFORE FINISHING asking no call, and V15 refreshes to it', () => {
+    const flat = (b: string): string => b.replace(/\s+/g, ' ')
+    const finish = PROTOCOL_BLOCK_V16.slice(PROTOCOL_BLOCK_V16.indexOf('- BEFORE FINISHING:'))
+    expect(PROTOCOL_BLOCK_V16.replace(finish, '')).toBe(PROTOCOL_BLOCK_V15.slice(0, PROTOCOL_BLOCK_V15.indexOf('- BEFORE FINISHING:')))
+    expect(flat(finish)).toContain('no call is needed. The Stop hook files the write-back from your final reply')
+    expect(PROTOCOL_BLOCK_V16).not.toContain('The Stop hook blocks')
+    expect(PROTOCOL_BLOCK_V16).toContain(PAGED_POINTER) // the hook still pages PLAN, LINKS and DRIVING in
+    expect(protocolBlock('tool', true)).toBe(PROTOCOL_BLOCK_V16)
+    expect(protocolBlock('tool', false)).toBe(PROTOCOL_BLOCK_V15)
+    expect(protocolBlock('inline', true)).toBe(PROTOCOL_BLOCK)
+    expect(SHIPPED_PROTOCOL_BLOCKS.at(-1)).toBe(PROTOCOL_BLOCK_V16)
+    expect(classifyProtocolBlock(PROTOCOL_BLOCK_V15, protocolBlock('tool', true), shippedProtocolBlocks('tool'))).toBe('stale')
+    expect(classifyProtocolBlock(PROTOCOL_BLOCK_V16, protocolBlock('tool', false), shippedProtocolBlocks('tool'))).toBe('stale')
+    expect(classifyProtocolBlock(PROTOCOL_BLOCK_V16, protocolBlock('inline'), shippedProtocolBlocks('inline'))).toBe('stale')
   })
 
   it('keeps every block sofar ever shipped classifiable as stale, in both dialects', () => {
@@ -928,7 +946,8 @@ describe('Cursor wiring (r1-fixes 6.2/6.6, D34)', () => {
       const [entry] = cursor.hooks[spec.event] ?? []
       expect(entry?.command, spec.event).toBe(hookCommand(shim.file))
       expect(entry?.command).toBe(claude.hooks[shim.event]?.[0]?.hooks[0]?.command)
-      expect(entry?.matcher).toBe(spec.matcher)
+      // The suites pin SOFAR_READ_NOTICES=on (vitest.config.ts).
+      expect(entry?.matcher).toBe(spec.readMatcher ?? spec.matcher)
       expect(entry?.loop_limit).toBe(spec.loop_limit)
     }
     expect(cursor.hooks.stop?.[0]?.loop_limit).toBe(1)
@@ -1039,5 +1058,75 @@ describe('re-init widens a matcher sofar shipped earlier (memory-lead 2.1, D6)',
     expect(after.hooks.postToolUse?.map((e) => e.matcher)).toEqual(['Shell|Write|Read'])
     // The failure hook's matcher did not change in 2.1, so nothing touches it.
     expect(after.hooks.postToolUseFailure?.[0]?.matcher).toBe('Shell|Write')
+  })
+})
+
+describe('invisible-layer defaults: no hook on a read, capture off the turn (invisible-layer 1.2, 1.4)', () => {
+  const POST = '$CLAUDE_PROJECT_DIR/.claude/hooks/post-tool-use.sh'
+  const FAIL = '$CLAUDE_PROJECT_DIR/.claude/hooks/post-tool-use-failure.sh'
+  type Hooks = Record<string, Array<{ matcher?: string; hooks: Array<Record<string, unknown>> }>>
+
+  /** Run with SOFAR_READ_NOTICES cleared: the suites pin it on (vitest.config.ts). */
+  function quiet<T>(fn: () => T): T {
+    const saved = process.env.SOFAR_READ_NOTICES
+    delete process.env.SOFAR_READ_NOTICES
+    try {
+      return fn()
+    } finally {
+      process.env.SOFAR_READ_NOTICES = saved
+    }
+  }
+  const hooksOf = (root: string): Hooks => (readJSON(join(root, '.claude', 'settings.json')) as { hooks: Hooks }).hooks
+  const ours = (entries: Hooks[string] | undefined, command: string) =>
+    (entries ?? []).filter((e) => e.hooks.some((h) => h.command === command))
+
+  it('a fresh init routes writes and commands only, and runs the failure capture async', () => {
+    const root = freshRepo()
+    expect(quiet(() => runInit(root)).exitCode).toBe(0)
+    const hooks = hooksOf(root)
+    expect(ours(hooks.PostToolUse, POST).map((e) => e.matcher)).toEqual(['Edit|Write|MultiEdit|Bash'])
+    expect(ours(hooks.PostToolUseFailure, FAIL)[0]?.hooks[0]).toEqual({ type: 'command', command: FAIL, async: true })
+    const cursor = readJSON(join(root, '.cursor', 'hooks.json')) as { hooks: Record<string, Array<Record<string, unknown>>> }
+    expect(cursor.hooks.postToolUse?.map((e) => e.matcher)).toEqual(['Shell|Write'])
+  })
+
+  it('re-init moves a 0.41 entry of ours in place: the read matcher narrowed, async added', () => {
+    const root = freshRepo()
+    mkdirSync(join(root, '.claude'), { recursive: true })
+    writeFileSync(
+      join(root, '.claude', 'settings.json'),
+      JSON.stringify({
+        hooks: {
+          PostToolUse: [{ matcher: 'Edit|Write|MultiEdit|Bash|Read|Grep', hooks: [{ type: 'command', command: POST }] }],
+          PostToolUseFailure: [{ matcher: 'Edit|Write|MultiEdit|Bash', hooks: [{ type: 'command', command: FAIL }] }],
+        },
+      }),
+    )
+    expect(quiet(() => runInit(root)).exitCode).toBe(0)
+    const hooks = hooksOf(root)
+    expect(ours(hooks.PostToolUse, POST).map((e) => e.matcher)).toEqual(['Edit|Write|MultiEdit|Bash'])
+    expect(ours(hooks.PostToolUseFailure, FAIL)).toEqual([
+      { matcher: 'Edit|Write|MultiEdit|Bash', hooks: [{ type: 'command', command: FAIL, async: true }] },
+    ])
+  })
+
+  it('a key the user set on our entry is theirs, and is kept', () => {
+    const root = freshRepo()
+    mkdirSync(join(root, '.claude'), { recursive: true })
+    writeFileSync(
+      join(root, '.claude', 'settings.json'),
+      JSON.stringify({ hooks: { PostToolUseFailure: [{ matcher: 'Bash', hooks: [{ type: 'command', command: FAIL, async: false }] }] } }),
+    )
+    quiet(() => runInit(root))
+    expect(ours(hooksOf(root).PostToolUseFailure, FAIL)[0]?.hooks[0]).toEqual({ type: 'command', command: FAIL, async: false })
+  })
+
+  it('SOFAR_READ_NOTICES=on at init routes Read and Grep to the hook again', () => {
+    const root = freshRepo()
+    runInit(root)
+    expect(ours(hooksOf(root).PostToolUse, POST).map((e) => e.matcher)).toEqual(['Edit|Write|MultiEdit|Bash|Read|Grep'])
+    // ...and a later init without it narrows that entry back.
+    quiet(() => runInit(root))
+    expect(ours(hooksOf(root).PostToolUse, POST).map((e) => e.matcher)).toEqual(['Edit|Write|MultiEdit|Bash'])
   })
 })

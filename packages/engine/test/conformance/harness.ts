@@ -284,6 +284,10 @@ export function childEnv(m: Materialized, extra: Record<string, string | undefin
     // The goldens pin the strict test gate (r4-fixes D65); a step that unsets
     // this runs the default, which advises.
     SOFAR_TEST_GATE: 'hold',
+    // And the strict Stop with read notices on (invisible-layer 1.1–1.4): the
+    // quiet default's steps unset these.
+    SOFAR_STOP: 'strict',
+    SOFAR_READ_NOTICES: 'on',
     // The stub's dispatch target (rust-core 3.1); absent = TypeScript throughout.
     SOFAR_CORE: CORE,
     // A candidate run directly hands an in-band write-back back to THIS

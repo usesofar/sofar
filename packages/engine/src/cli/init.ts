@@ -16,8 +16,9 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { assertContained, assertNotSymlink, UnsafePathError } from '../core/contain'
 import { effectiveHooksDir } from '../core/attribution'
 import { commonGitDir, gitToplevel } from '../core/git'
-import { writebackMode, writebackModeFor, type WritebackMode } from '../core/inline-block'
+import { stopQuiet, writebackMode, writebackModeFor, type WritebackMode } from '../core/inline-block'
 import { promptCaptureEnabled, setPromptCapture } from '../core/prompt-buffer'
+import { readNoticesEnabled } from '../core/told'
 import { mcpRegistration } from '../mcp/register'
 import {
   AGENT_LABELS,
@@ -985,13 +986,31 @@ export const PROTOCOL_BLOCK = PROTOCOL_BLOCK_V13.replace(...INLINE_WRITEBACK.cla
   .replace(...INLINE_WRITEBACK.claude.finish)
 
 /**
- * The CLAUDE.md block for a write-back mode: V15 under the tool write-back,
- * Claude Code's default (r4-fixes H5, D61; felt-latency L3). The inline block
- * keeps every clause: the hook pages nothing in for a CLAUDE.md without
+ * invisible-layer 1.5 (D1): V15 under the quiet Stop. The Stop hook files the
+ * write-back from the final reply, so the block stops asking for a call it no
+ * longer holds the session for, and asks for the tool only for what a reply
+ * cannot carry. V15 stays the strict arm's block (`SOFAR_STOP=strict`).
+ */
+export const PROTOCOL_BLOCK_V16 = cut(
+  PROTOCOL_BLOCK_V15,
+  INLINE_WRITEBACK.claude.finish[0],
+  `- BEFORE FINISHING: no call is needed. The Stop hook files the write-back
+  from your final reply: its first paragraph is the summary, a \`Next:\` line
+  the next action. Call \`sofar_end_session\` once, at wrap-up, only for what
+  a reply cannot carry: \`decisions\`, \`tasks\`, \`phases\`, \`memories\`
+  (facts every later session needs) and \`notes\`.`,
+)
+
+/**
+ * The CLAUDE.md block for a write-back mode: under the tool write-back,
+ * Claude Code's default (r4-fixes H5, D61; felt-latency L3), V16 under the
+ * quiet Stop (invisible-layer 1.5) and V15 under a strict one. The inline
+ * block keeps every clause: the hook pages nothing in for a CLAUDE.md without
  * PAGED_POINTER.
  */
-export function protocolBlock(mode: WritebackMode = writebackModeFor('claude-code')): string {
-  return mode === 'inline' ? PROTOCOL_BLOCK : PROTOCOL_BLOCK_V15
+export function protocolBlock(mode: WritebackMode = writebackModeFor('claude-code'), quiet: boolean = stopQuiet()): string {
+  if (mode === 'inline') return PROTOCOL_BLOCK
+  return quiet ? PROTOCOL_BLOCK_V16 : PROTOCOL_BLOCK_V15
 }
 
 /** Blocks init may refresh in a mode: the ledger, plus the other mode's current block. */
@@ -1016,6 +1035,7 @@ export const SHIPPED_PROTOCOL_BLOCKS: readonly string[] = [
   PROTOCOL_BLOCK_V13,
   PROTOCOL_BLOCK_V14,
   PROTOCOL_BLOCK_V15,
+  PROTOCOL_BLOCK_V16,
 ]
 
 /**
@@ -2482,8 +2502,22 @@ interface ShimSpec {
    * no equivalent, so they never receive this shim or its entry.
    */
   claudeOnly?: true
-  /** Extra keys on the settings.json entry's hook object, Claude Code's schema. */
-  entry?: { asyncRewake?: true; timeout?: number }
+  /**
+   * The matcher when `SOFAR_READ_NOTICES=on` at init (invisible-layer 1.4,
+   * D1): reads reach the hook only when a notice can come of them.
+   */
+  readMatcher?: string
+  /**
+   * Extra keys on the settings.json entry's hook object, Claude Code's schema.
+   * `async` runs a hook that answers nothing in the background, off the turn
+   * (invisible-layer 1.2); re-init adds a missing key to an entry of ours.
+   */
+  entry?: { asyncRewake?: true; async?: true; timeout?: number }
+}
+
+/** The matcher a shim is wired with this run (invisible-layer 1.4, D1). */
+export function shimMatcher(shim: ShimSpec, env: Readonly<Record<string, string | undefined>> = process.env): string | undefined {
+  return shim.readMatcher !== undefined && readNoticesEnabled(env) ? shim.readMatcher : shim.matcher
 }
 
 /**
@@ -2506,8 +2540,11 @@ export const SHIMS: readonly ShimSpec[] = [
     file: 'post-tool-use.sh',
     event: 'PostToolUse',
     hook: 'post-tool',
-    // Read and Grep are subjects too: read-time surfacing (memory-lead 2.1, D6).
-    matcher: 'Edit|Write|MultiEdit|Bash|Read|Grep',
+    // Writes and commands only: a read surfaces nothing by default, so a Read
+    // or Grep spawns no hook (invisible-layer 1.4, D1). SOFAR_READ_NOTICES=on
+    // at init routes them here again (memory-lead 2.1, D6).
+    matcher: 'Edit|Write|MultiEdit|Bash',
+    readMatcher: 'Edit|Write|MultiEdit|Bash|Read|Grep',
     text: postToolUseShim,
   },
   {
@@ -2539,6 +2576,8 @@ export const SHIMS: readonly ShimSpec[] = [
     hook: 'post-tool-failure',
     matcher: 'Edit|Write|MultiEdit|Bash',
     text: postToolUseFailureShim,
+    // Capture only, it answers nothing: run off the turn (invisible-layer 1.2).
+    entry: { async: true },
   },
   { file: 'stop.sh', event: 'Stop', hook: 'stop', text: stopShim },
   { file: 'session-end.sh', event: 'SessionEnd', hook: 'session-end', text: sessionEndShim },
@@ -3020,21 +3059,41 @@ function hasCommand(entries: unknown[], command: string): boolean {
 }
 
 /**
- * Matchers an earlier sofar shipped for an event, before the current one. On
- * re-init an entry of OURS still carrying one is widened in place: an entry is
- * otherwise left exactly as found, so a new matcher would never reach a repo
- * that was initialized before it (memory-lead 2.1, D6 added Read and Grep).
+ * Matchers a sofar ever shipped for an event. On re-init an entry of OURS
+ * carrying one is moved in place to this run's matcher: an entry is otherwise
+ * left exactly as found, so a new matcher would never reach a repo that was
+ * initialized before it (memory-lead 2.1, D6 added Read and Grep;
+ * invisible-layer 1.4, D1 took them out again unless SOFAR_READ_NOTICES=on).
  * Any other matcher is the user's, and is kept.
  */
 const SHIPPED_MATCHERS: Partial<Record<ShimSpec['event'], readonly string[]>> = {
-  PostToolUse: ['Edit|Write|MultiEdit|Bash'],
+  PostToolUse: ['Edit|Write|MultiEdit|Bash', 'Edit|Write|MultiEdit|Bash|Read|Grep'],
   PreToolUse: ['Bash'],
 }
 const SHIPPED_CURSOR_MATCHERS: Partial<Record<ShimSpec['event'], readonly string[]>> = {
-  PostToolUse: ['Shell|Write'],
+  PostToolUse: ['Shell|Write', 'Shell|Write|Read'],
 }
 
-/** Widen a shipped matcher on `entry` to `current`; true when it changed. */
+/**
+ * Add the keys `shim.entry` names to our hook object on `entry` where they are
+ * missing (invisible-layer 1.2: a capture hook turned `async`); true when it
+ * changed. A key already present, whatever its value, is the user's.
+ */
+function addEntryKeys(entry: Obj, command: string, keys: ShimSpec['entry']): boolean {
+  if (keys === undefined || !Array.isArray(entry.hooks)) return false
+  let changed = false
+  for (const hook of entry.hooks) {
+    if (!isObj(hook) || hook.command !== command) continue
+    for (const [key, value] of Object.entries(keys)) {
+      if (key in hook) continue
+      hook[key] = value
+      changed = true
+    }
+  }
+  return changed
+}
+
+/** Move a shipped matcher on `entry` to `current`; true when it changed. */
 function widenMatcher(entry: Obj, current: string | undefined, shipped: readonly string[] | undefined): boolean {
   if (current === undefined || typeof entry.matcher !== 'string' || entry.matcher === current) return false
   if (!(shipped ?? []).includes(entry.matcher)) return false
@@ -3066,13 +3125,15 @@ function mergeSettings(
     }
     const entries: unknown[] = Array.isArray(existing) ? existing : []
     const command = hookCommand(shim.file)
+    const matcher = shimMatcher(shim)
     for (const entry of entries) {
       const ours = isObj(entry) && Array.isArray(entry.hooks) && entry.hooks.some((h) => isObj(h) && h.command === command)
-      if (ours && widenMatcher(entry, shim.matcher, SHIPPED_MATCHERS[shim.event])) widened++
+      if (ours && widenMatcher(entry, matcher, SHIPPED_MATCHERS[shim.event])) widened++
+      if (ours && addEntryKeys(entry, command, shim.entry)) widened++
     }
     if (!hasCommand(entries, command)) {
       entries.push({
-        ...(shim.matcher !== undefined ? { matcher: shim.matcher } : {}),
+        ...(matcher !== undefined ? { matcher } : {}),
         hooks: [{ type: 'command', command, ...(shim.entry ?? {}) }],
       })
       added++
@@ -3146,12 +3207,12 @@ function mergeMcpJson(rootDir: string, rel: string, report: string[]): Change {
  * once, never loop it.
  */
 export const CURSOR_HOOKS: Readonly<
-  Partial<Record<ShimSpec['event'], { event: string; matcher?: string; loop_limit?: number }>>
+  Partial<Record<ShimSpec['event'], { event: string; matcher?: string; readMatcher?: string; loop_limit?: number }>>
 > = {
   SessionStart: { event: 'sessionStart' },
   UserPromptSubmit: { event: 'beforeSubmitPrompt' },
   PreToolUse: { event: 'preToolUse', matcher: 'Shell' },
-  PostToolUse: { event: 'postToolUse', matcher: 'Shell|Write|Read' },
+  PostToolUse: { event: 'postToolUse', matcher: 'Shell|Write', readMatcher: 'Shell|Write|Read' },
   PostToolUseFailure: { event: 'postToolUseFailure', matcher: 'Shell|Write' },
   Stop: { event: 'stop', loop_limit: 1 },
   SessionEnd: { event: 'sessionEnd' },
@@ -3184,7 +3245,8 @@ function mergeCursorHooks(rootDir: string, home: ShimHome, add: boolean, report:
   let moved = 0
   let widened = 0
   for (const shim of shimsFor('cursor')) {
-    const { event, matcher, loop_limit } = CURSOR_HOOKS[shim.event]!
+    const { event, readMatcher, loop_limit } = CURSOR_HOOKS[shim.event]!
+    const matcher = readMatcher !== undefined && readNoticesEnabled() ? readMatcher : CURSOR_HOOKS[shim.event]!.matcher
     const existing = hooks[event]
     if (existing !== undefined && !Array.isArray(existing)) {
       throw new InitAbort(`${rel} hooks.${event} is not an array — refusing to modify it.`)

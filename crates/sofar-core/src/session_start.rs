@@ -699,6 +699,8 @@ pub fn handle_session_start(root: &Path, input: &str) -> CmdResult {
             // The host's digest budget (r4-fixes A2): Cursor 3,000, Claude
             // Code 6,000; every host 6,000 under SOFAR_PAYLOAD=v034.
             limit: Some(crate::host_payload::digest_limit(hook_host(&hook).tool)),
+            // No read-back under the quiet default (invisible-layer 1.4, D1).
+            read_back: !crate::inline::stop_quiet(),
         },
     );
     // The told set starts from what this block told (r4-fixes A4).

@@ -166,7 +166,8 @@ export function optionVariants(c: RenderCase): Record<string, StatusOptions> {
     plain: {},
     hook,
     lane: { lane: true, sessionId: 'lane-session', ...(git !== undefined ? { git } : {}) },
-    quiet: { activity: false, sessionId: ' quiet-session\t' },
+    // ...and no read-back, the quiet default's (invisible-layer 1.4, D1).
+    quiet: { activity: false, sessionId: ' quiet-session\t', readBack: false },
     // Blows through the 10,000-unit cap on every record: a long ASCII notice
     // and an emoji one, so the cut lands inside a surrogate pair on some.
     cap: { ...hook, notices: [...(hook.notices ?? []), 'N'.repeat(h % 2 === 0 ? 12_000 : 6_001), '\u{1F600}'.repeat(3_000)] },

@@ -600,6 +600,12 @@ fn scope_notice_with(
     use_last_touch: bool,
     bound: bool,
 ) -> Vec<String> {
+    // A read tells nothing unless SOFAR_READ_NOTICES=on (invisible-layer 1.4, D1).
+    let reads = crate::told::read_notices_enabled();
+    let subjects: Vec<&NoticeSubject> = subjects
+        .iter()
+        .filter(|s| reads || s.edit || s.domain != GuardDomain::Path)
+        .collect();
     let index = refresh_guards(layout);
     let memories_on = memory_surfacing_enabled() && !index.memories.is_empty();
     if (index.scoped.is_empty() && !memories_on) || subjects.is_empty() {

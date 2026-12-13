@@ -443,6 +443,9 @@ pub struct StatusOptions {
     /// The block's hard cap (r4-fixes A2): the host's digest budget from
     /// `host_payload::digest_limit`; `None` is `STATUS_CHAR_LIMIT`.
     pub limit: Option<usize>,
+    /// `readBack !== false` (invisible-layer 1.4, D1): the read-back line;
+    /// the caller passes `false` under the quiet default.
+    pub read_back: bool,
 }
 
 impl Default for StatusOptions {
@@ -462,6 +465,7 @@ impl Default for StatusOptions {
             travel: crate::travel::TravelInput::default(),
             elsewhere: Vec::new(),
             limit: None,
+            read_back: true,
         }
     }
 }
@@ -1928,7 +1932,9 @@ pub fn render_status(state: &InitiativeState, options: &StatusOptions) -> String
         });
     }
     // (11) Read-back, then the footer — protected.
-    if !lane && (state.current.next_action.is_some() || !rules.is_empty() || !elsewhere.is_empty())
+    if !lane
+        && options.read_back
+        && (state.current.next_action.is_some() || !rules.is_empty() || !elsewhere.is_empty())
     {
         blocks.push(Block::Fixed {
             lines: vec![READ_BACK_LINE.to_owned(), String::new()],

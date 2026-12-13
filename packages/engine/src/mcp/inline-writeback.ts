@@ -1,5 +1,5 @@
 import type { EndSessionArgs } from '@sofar/schema/tool-inputs'
-import { clearStash, extractBlock, parseBlock, readStash, repairAsk, splitFields, writeStash, type ParsedBlock } from '../core/inline-block'
+import { clearStash, deriveWriteBack, extractBlock, parseBlock, readStash, repairAsk, splitFields, writeStash, type ParsedBlock } from '../core/inline-block'
 import { ToolError, type ToolContext } from './context'
 import { endSessionFiled, fileEntries, planWriteBack, type EndSessionResult, type LeftOut } from './write-back'
 
@@ -74,6 +74,29 @@ export function fileInlineWriteback(ctx: ToolContext, slug: string, sessionId: s
   const lines = fileFinal(ctx, slug, sessionId, body, parsed)
   clearStash(ctx.sofarDir, sessionId)
   return { lines }
+}
+
+/**
+ * The quiet Stop's write-back (invisible-layer 1.1): a session that owes one
+ * and wrote none gets its final reply's summary and next action filed through
+ * the same path, so the record never waits on a model turn. Its tasks,
+ * decisions and memories stay the model's to file; this files only the
+ * session_ended a hold used to ask for. Returns only a parallel write-back
+ * (writeback-collisions 1.2), the one result line a peer must reconcile: the
+ * nudges written for a model-authored summary have no author to read them
+ * here. Never throws.
+ */
+export function fileDerivedWriteback(ctx: ToolContext, slug: string, sessionId: string, text: string | null): string[] {
+  try {
+    const session = ctx.foldState(slug).sessions.find((s) => s.id === sessionId)
+    if (session === undefined) return []
+    ctx.session.set({ id: sessionId, tool: session.tool, initiative: slug })
+    const derived = deriveWriteBack(text, session.activity?.files ?? [])
+    const { result } = endSessionFiled(ctx, asArgs({ ...derived }, sessionId), { fromBlock: true })
+    return resultLines({ ...result, not_filed: undefined, warnings: undefined })
+  } catch {
+    return []
+  }
 }
 
 const asArgs = (value: Record<string, unknown>, sessionId: string): EndSessionArgs => ({ ...value, session_id: sessionId }) as unknown as EndSessionArgs

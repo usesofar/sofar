@@ -63,6 +63,71 @@ export function clearTold(sofarDir: string, session: string): void {
 }
 
 // ---------------------------------------------------------------------------
+// Asks the quiet Stop left for the next prompt (invisible-layer 1.3).
+// ---------------------------------------------------------------------------
+
+/**
+ * A quiet Stop holds nothing, so what it would have held for — the test gate,
+ * the merge and link asks, a write-back's own warnings — waits here and rides
+ * the session's next UserPromptSubmit context once: the catch survives, the
+ * turn it cost does not. Each line is told once per context (`?<line>` in the
+ * told set), so an ask that stays open is not repeated every prompt; /clear
+ * and compaction forget it with the rest of the set. Derived index, so a lost
+ * file loses one reminder and never corrupts the record.
+ */
+const ASKS_DIR = 'asks'
+const ASKS_VERSION = 1
+
+/** The told key an ask is remembered by. */
+export const askToldKey = (line: string): string => `?${line}`
+
+function asksFile(sofarDir: string, session: string): string {
+  return join(indexDir(sofarDir), ASKS_DIR, `${session.replace(/[^A-Za-z0-9_-]/g, '_')}.json`)
+}
+
+function readAsks(path: string): string[] {
+  try {
+    const raw = JSON.parse(readFileSync(path, 'utf8')) as { v?: unknown; asks?: unknown }
+    if (raw.v !== ASKS_VERSION || !Array.isArray(raw.asks)) return []
+    return raw.asks.filter((a): a is string => typeof a === 'string')
+  } catch {
+    return []
+  }
+}
+
+/** Leave `lines` for the session's next prompt, minus any this context was already told. Returns what was left. */
+export function deferAsks(sofarDir: string, session: string, lines: readonly string[]): string[] {
+  if (session === 'cli') return []
+  const told = readTold(sofarDir, session)
+  const fresh = [...new Set(lines)].filter((l) => l.trim().length > 0 && !told.has(askToldKey(l)))
+  if (fresh.length === 0) return []
+  try {
+    const path = asksFile(sofarDir, session)
+    const pending = readAsks(path)
+    ensureIndexDir(sofarDir)
+    mkdirSync(join(indexDir(sofarDir), ASKS_DIR), { recursive: true })
+    writeFileAtomic(path, `${JSON.stringify({ v: ASKS_VERSION, asks: [...pending, ...fresh.filter((l) => !pending.includes(l))] })}\n`)
+    addTold(sofarDir, session, fresh.map(askToldKey))
+  } catch {
+    return []
+  }
+  return fresh
+}
+
+/** The asks waiting for this session, removed as they are read: each rides one prompt. */
+export function takeAsks(sofarDir: string, session: string): string[] {
+  if (session === 'cli') return []
+  const path = asksFile(sofarDir, session)
+  const asks = readAsks(path)
+  try {
+    rmSync(path, { force: true })
+  } catch {
+    // A file that cannot be removed is read again next prompt; the told set already holds its lines.
+  }
+  return asks
+}
+
+// ---------------------------------------------------------------------------
 // Fragments with validity epochs (r4-fixes A4; R4-RESEARCH 1.2 O6, N5).
 // ---------------------------------------------------------------------------
 
@@ -89,6 +154,20 @@ export const TOLD_LINES_ENV = 'SOFAR_TOLD_LINES'
 export function toldLinesEnabled(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
   const v = env[TOLD_LINES_ENV]?.trim().toLowerCase()
   return !(v === 'off' || v === '0' || v === 'false')
+}
+
+/**
+ * Read-time surfacing (memory-lead 2.1, D6) is off by default (invisible-layer
+ * 1.4, D1): a notice on every file read or grepped was the hooks' largest
+ * injection, and the rules it named already reach the session at the edit,
+ * where they bear. `SOFAR_READ_NOTICES=on` restores it, and `sofar init` then
+ * routes Read and Grep to PostToolUse again.
+ */
+export const READ_NOTICES_ENV = 'SOFAR_READ_NOTICES'
+
+export function readNoticesEnabled(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+  const v = env[READ_NOTICES_ENV]?.trim().toLowerCase()
+  return v === 'on' || v === '1' || v === 'true'
 }
 
 /** An entry whose text this context holds (digest, recall or a notice). */

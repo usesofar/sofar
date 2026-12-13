@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { foldLog } from '../src/core/fold'
 import { makeEvent } from '../src/core/envelope'
 import { serializeEvent } from '../src/core/log'
@@ -56,6 +56,19 @@ describe('always-load', () => {
     // The drive runner seeds plans through this tool — it stays (bench note, 2026-09-17).
     expect(tools.map((t) => t.name)).toContain('sofar_update_plan')
     await client.close()
+  })
+
+  it('marks none under the quiet Stop: the write-back is filed from the reply (invisible-layer 1.5, D1)', async () => {
+    vi.stubEnv('SOFAR_STOP', 'quiet') // the suites pin strict (vitest.config.ts)
+    try {
+      const { client } = await connectServer(fx().root)
+      const { tools } = await client.listTools()
+      expect(tools.filter((t) => (t._meta as Record<string, unknown> | undefined)?.['anthropic/alwaysLoad'] === true)).toEqual([])
+      expect(tools.map((t) => t.name)).toContain('sofar_end_session')
+      await client.close()
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 })
 

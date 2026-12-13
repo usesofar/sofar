@@ -143,6 +143,10 @@ function cli(cwd: string, args: string[]): SpawnSyncReturns<string> {
       CODEX_HOME: join(home, '.codex'),
       GIT_CONFIG_NOSYSTEM: '1',
       SOFAR_NO_UPDATE_CHECK: '1',
+      // The matcher and the protocol block follow the switches (invisible-layer
+      // 1.4, 1.5): the same ones as the in-process inits, or a re-init rewrites them.
+      SOFAR_READ_NOTICES: process.env.SOFAR_READ_NOTICES,
+      SOFAR_STOP: process.env.SOFAR_STOP,
       TERM: 'dumb',
     },
   })

@@ -40,7 +40,10 @@ if (battery !== null) {
 // (drive-load F2: 13 forks, 3.0 GB peak). At normal priority the default stands.
 const maxWorkers = workerCap()
 
-const unitEnv = { ...hermetic, SOFAR_TEST_SPEED: String(speed) }
+// The suites pin 0.41's strict Stop and read-time notices, the arms their
+// holds and notices assert; the invisible-layer defaults (D1) have their own
+// tests, which set or clear SOFAR_STOP and SOFAR_READ_NOTICES.
+const unitEnv = { ...hermetic, SOFAR_TEST_SPEED: String(speed), SOFAR_STOP: 'strict', SOFAR_READ_NOTICES: 'on' }
 const latencyState = join(hermeticRoot, 'xdg', 'state-latency')
 mkdirSync(latencyState, { recursive: true })
 const timingEnv = {

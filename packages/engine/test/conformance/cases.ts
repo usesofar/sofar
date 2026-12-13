@@ -92,6 +92,14 @@ function promptDir(m: Materialized): string {
   return join(m.home, '.local', 'state', 'sofar', 'prompts', key)
 }
 /** A session's buffer file as the step left it, or a line saying there is none. */
+/** The quiet Stop's deferred asks for a session (invisible-layer 1.3). */
+const asksFile =
+  (session: string) =>
+  (m: Materialized): string => {
+    const file = join(m.root, '.sofar', '.index', 'asks', `${session}.json`)
+    return existsSync(file) ? readFileSync(file, 'utf8') : 'no asks file\n'
+  }
+
 const promptBuffer =
   (session: string) =>
   (m: Materialized): string => {
@@ -576,6 +584,8 @@ export const CASES: ConformanceCase[] = [
       s('a title of ours on another record: replaced', ['event', 'session-start'], start({ session_title: 'rust-core 9.9' })),
       s('a slug-shaped title of no record here: left alone', ['event', 'session-start'], start({ session_title: 'never-a-record 9.9' })),
       s('a Cursor payload never gets a title', ['event', 'session-start'], start({ cursor_version: '2026.09.10' })),
+      // invisible-layer 1.4: the quiet Stop's digest has no read-back line.
+      s('quiet default: no read-back line', ['event', 'session-start'], start(), { env: { SOFAR_STOP: undefined } }),
     ],
   },
   {
@@ -1030,6 +1040,9 @@ export const CASES: ConformanceCase[] = [
       s('Bash reads: the guarded file and the check script', ['event', 'post-tool'], bash('cat src/legacy/old.ts scripts/check-legacy.sh | head -5 <<EOF docs/SPEC.md', { session_id: 'sess-a' })),
       s('Edit the guarded file after the read told it', ['event', 'post-tool'], edit('<ROOT>/src/legacy/old.ts', { session_id: 'sess-a' })),
       s('compact: what was told is forgotten', ['event', 'session-start'], start({ session_id: 'sess-a', source: 'compact' })),
+      // invisible-layer 1.4: read notices are off by default, and a read they
+      // skip is not marked told.
+      s('read notices off by default: the Read surfaces nothing', ['event', 'post-tool'], read('<ROOT>/src/core/fold.ts', { session_id: 'sess-a' }), { env: { SOFAR_READ_NOTICES: undefined } }),
       s('the Read is told again', ['event', 'post-tool'], read('<ROOT>/src/core/fold.ts', { session_id: 'sess-a' })),
       s('apply_patch: every file it names', ['event', 'post-tool'], hook('PostToolUse', {
         session_id: 'sess-a',
@@ -1044,6 +1057,11 @@ export const CASES: ConformanceCase[] = [
       s('gate: sess-a writes back', ['event', 'append', '--type', 'session_ended', '--session', 'sess-a', '--source', 'claude-code', '--payload', '{"summary":"s","next_action":"n"}']),
       s('gate: the written-back session is held for its test', ['event', 'stop'], stop({ session_id: 'sess-a' })),
       s('gate: one ask per stop', ['event', 'stop'], stop({ session_id: 'sess-a', stop_hook_active: true })),
+      // invisible-layer 1.3: the quiet Stop holds nothing and prints nothing;
+      // its ask waits for the next prompt, once.
+      s('quiet default: the ask is deferred, nothing printed', ['event', 'stop'], stop({ session_id: 'sess-a' }), { env: { SOFAR_STOP: undefined }, artifact: asksFile('sess-a') }),
+      s('quiet default: the next prompt carries it', ['event', 'user-prompt'], prompt({ session_id: 'sess-a', prompt: 'go on' }), { env: { SOFAR_STOP: undefined }, artifact: asksFile('sess-a') }),
+      s('quiet default: the same ask is not deferred again', ['event', 'stop'], stop({ session_id: 'sess-a' }), { env: { SOFAR_STOP: undefined }, artifact: asksFile('sess-a') }),
       // r4-fixes D65: the steps here run the strict gate (the harness default);
       // the product default advises — the ask reaches the operator, nothing held.
       s('gate: by default the ask advises and holds nothing', ['event', 'stop'], stop({ session_id: 'sess-a' }), { env: { SOFAR_TEST_GATE: undefined } }),

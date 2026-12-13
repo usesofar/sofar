@@ -69,7 +69,8 @@ async function stdioClient(root: string): Promise<Client> {
       command: process.execPath,
       args: [bundle, 'mcp', '--root', root],
       // The SDK passes only a default env whitelist; carry the suite's state dir (vitest.config.ts).
-      env: { ...getDefaultEnvironment(), XDG_STATE_HOME: process.env.XDG_STATE_HOME ?? '' },
+      // And the Stop switch, which decides alwaysLoad (invisible-layer 1.5), as the daemon here sees it.
+      env: { ...getDefaultEnvironment(), XDG_STATE_HOME: process.env.XDG_STATE_HOME ?? '', SOFAR_STOP: process.env.SOFAR_STOP ?? '' },
     }),
   )
   clients.push(client)

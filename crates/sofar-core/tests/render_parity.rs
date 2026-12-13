@@ -144,6 +144,7 @@ fn options_from(value: &Json) -> StatusOptions {
             reason = "a digest cap is a small positive integer"
         )]
         limit: o.get("limit").and_then(Json::as_f64).map(|n| n as usize),
+        read_back: o.get("readBack").is_none_or(Json::is_true),
     }
 }
 

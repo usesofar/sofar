@@ -63,7 +63,17 @@ exit: 0
 --- stderr
 (empty)
 
-## step 8: the Read is told again
+## step 8: read notices off by default: the Read surfaces nothing
+argv: ["event","post-tool"]
+stdin: {"session_id":"sess-a","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>","hook_event_name":"PostToolUse","tool_name":"Read","tool_input":{"file_path":"<ROOT>/src/core/fold.ts"},"tool_response":{}}
+env: {}
+exit: 0
+--- stdout
+(empty)
+--- stderr
+(empty)
+
+## step 9: the Read is told again
 argv: ["event","post-tool"]
 stdin: {"session_id":"sess-a","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>","hook_event_name":"PostToolUse","tool_name":"Read","tool_input":{"file_path":"<ROOT>/src/core/fold.ts"},"tool_response":{}}
 exit: 0
@@ -72,7 +82,7 @@ exit: 0
 --- stderr
 (empty)
 
-## step 9: apply_patch: every file it names
+## step 10: apply_patch: every file it names
 argv: ["event","post-tool"]
 stdin: {"session_id":"sess-a","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>","hook_event_name":"PostToolUse","tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Update File: src/a.ts\n*** Move to: src/b.ts\n@@\n-x\n+y\n*** Add File: src/legacy/new.ts\n+z\n*** End Patch\n"},"tool_response":{}}
 exit: 0
@@ -81,7 +91,7 @@ exit: 0
 --- stderr
 (empty)
 
-## step 10: stop: the block carries the checks
+## step 11: stop: the block carries the checks
 argv: ["event","stop"]
 stdin: {"session_id":"sess-a","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>","hook_event_name":"Stop","stop_hook_active":false}
 exit: 2
@@ -94,7 +104,7 @@ sofar: check for [surf D1·984a] failed (exit 3): legacy tree modified: src/lega
 sofar: 1 decision check(s) bear on this work but are not approved on this clone, so none ran: [surf D8·k6kg] `node -e "process.exit(1)"` — the operator approves one with `sofar check --approve "<handle>"`
 Then end on one line restating your answer: it is what the operator reads last.
 
-## step 11: gate: a rule whose check is a test
+## step 12: gate: a rule whose check is a test
 argv: ["event","append","--type","decision_logged","--session","sess-a","--source","claude-code","--payload","{\"chose\":\"freeze legacy\",\"over\":\"editing it\",\"because\":\"b\",\"rule\":\"Keep the legacy tree frozen.\",\"guard\":\"path:src/legacy/**\",\"check\":{\"cmd\":\"bun test test/legacy.test.ts\",\"hint\":\"restore src/legacy/old.ts\"},\"supersedes\":\"none\"}"]
 exit: 0
 --- stdout
@@ -102,7 +112,7 @@ exit: 0
 --- stderr
 (empty)
 
-## step 12: gate: sess-a writes back
+## step 13: gate: sess-a writes back
 argv: ["event","append","--type","session_ended","--session","sess-a","--source","claude-code","--payload","{\"summary\":\"s\",\"next_action\":\"n\"}"]
 exit: 0
 --- stdout
@@ -110,7 +120,7 @@ exit: 0
 --- stderr
 (empty)
 
-## step 13: gate: the written-back session is held for its test
+## step 14: gate: the written-back session is held for its test
 argv: ["event","stop"]
 stdin: {"session_id":"sess-a","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>","hook_event_name":"Stop","stop_hook_active":false}
 exit: 2
@@ -120,7 +130,7 @@ exit: 2
 sofar: [surf D9·<SFX>] "Keep the legacy tree frozen." bear on files you edited, and no covering test passed since your last edit — run `bun test test/legacy.test.ts` and fix any failure before stopping (fix: restore src/legacy/old.ts)
 Then end on one line restating your answer: it is what the operator reads last.
 
-## step 14: gate: one ask per stop
+## step 15: gate: one ask per stop
 argv: ["event","stop"]
 stdin: {"session_id":"sess-a","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>","hook_event_name":"Stop","stop_hook_active":true}
 exit: 0
@@ -129,7 +139,43 @@ exit: 0
 --- stderr
 (empty)
 
-## step 15: gate: by default the ask advises and holds nothing
+## step 16: quiet default: the ask is deferred, nothing printed
+argv: ["event","stop"]
+stdin: {"session_id":"sess-a","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>","hook_event_name":"Stop","stop_hook_active":false}
+env: {}
+exit: 0
+--- stdout
+(empty)
+--- stderr
+(empty)
+--- artifact
+{"v":1,"asks":["sofar: [surf D9·<SFX>] \"Keep the legacy tree frozen.\" bear on files you edited, and no covering test passed since your last edit — run `bun test test/legacy.test.ts` and fix any failure before stopping (fix: restore src/legacy/old.ts)"]}
+
+## step 17: quiet default: the next prompt carries it
+argv: ["event","user-prompt"]
+stdin: {"session_id":"sess-a","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>","hook_event_name":"UserPromptSubmit","prompt":"go on"}
+env: {}
+exit: 0
+--- stdout
+{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"sofar: [surf D9·<SFX>] \"Keep the legacy tree frozen.\" bear on files you edited, and no covering test passed since your last edit — run `bun test test/legacy.test.ts` and fix any failure before stopping (fix: restore src/legacy/old.ts)","sessionTitle":"surf 1.1 #sess"}}
+--- stderr
+(empty)
+--- artifact
+no asks file
+
+## step 18: quiet default: the same ask is not deferred again
+argv: ["event","stop"]
+stdin: {"session_id":"sess-a","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>","hook_event_name":"Stop","stop_hook_active":false}
+env: {}
+exit: 0
+--- stdout
+(empty)
+--- stderr
+(empty)
+--- artifact
+no asks file
+
+## step 19: gate: by default the ask advises and holds nothing
 argv: ["event","stop"]
 stdin: {"session_id":"sess-a","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>","hook_event_name":"Stop","stop_hook_active":false}
 env: {}
@@ -140,7 +186,7 @@ exit: 0
 --- stderr
 (empty)
 
-## step 16: gate: the covering test fails
+## step 20: gate: the covering test fails
 argv: ["event","post-tool-failure"]
 stdin: {"session_id":"sess-a","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>","hook_event_name":"PostToolUseFailure","tool_name":"Bash","tool_input":{"command":"bun test test/legacy.test.ts","description":"x"},"error":"Exit code 1","exit_code":1}
 exit: 0
@@ -149,7 +195,7 @@ exit: 0
 --- stderr
 (empty)
 
-## step 17: gate: by default a failed covering run still holds
+## step 21: gate: by default a failed covering run still holds
 argv: ["event","stop"]
 stdin: {"session_id":"sess-a","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>","hook_event_name":"Stop","stop_hook_active":false}
 env: {}
@@ -161,7 +207,7 @@ sofar: [surf D1·984a] "Never edit files under src/legacy/." bear on files you e
 sofar: `bun test test/legacy.test.ts` failed (exit 1) after your last edit, and it covers [surf D9·<SFX>] "Keep the legacy tree frozen." — fix: restore src/legacy/old.ts
 Then end on one line restating your answer: it is what the operator reads last.
 
-## step 18: gate: the suite passes
+## step 22: gate: the suite passes
 argv: ["event","post-tool"]
 stdin: {"session_id":"sess-a","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"bun test","description":"x"},"tool_response":{}}
 exit: 0
@@ -170,7 +216,7 @@ exit: 0
 --- stderr
 (empty)
 
-## step 19: gate: released
+## step 23: gate: released
 argv: ["event","stop"]
 stdin: {"session_id":"sess-a","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>","hook_event_name":"Stop","stop_hook_active":false}
 exit: 0
@@ -179,7 +225,7 @@ exit: 0
 --- stderr
 (empty)
 
-## step 20: subdir: an Edit run from src/legacy lands in the record above
+## step 24: subdir: an Edit run from src/legacy lands in the record above
 argv: ["event","post-tool"]
 stdin: {"session_id":"sess-a","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>/src/legacy","hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{"file_path":"<ROOT>/src/legacy/old.ts","old_string":"a","new_string":"b"},"tool_response":{}}
 exit: 0
@@ -188,7 +234,7 @@ exit: 0
 --- stderr
 (empty)
 
-## step 21: subdir: Stop holds again from there — edited after the pass
+## step 25: subdir: Stop holds again from there — edited after the pass
 argv: ["event","stop"]
 stdin: {"session_id":"sess-a","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>/src/legacy","hook_event_name":"Stop","stop_hook_active":false}
 exit: 2
@@ -198,7 +244,7 @@ exit: 2
 sofar: [surf D1·984a] "Never edit files under src/legacy/."; [surf D9·<SFX>] "Keep the legacy tree frozen." bear on files you edited, and no covering test passed since your last edit — run `bun test` and fix any failure before stopping (fix: restore src/legacy from git)
 Then end on one line restating your answer: it is what the operator reads last.
 
-## step 22: unbound: a read still surfaces, every handle qualified
+## step 26: unbound: a read still surfaces, every handle qualified
 argv: ["event","post-tool"]
 stdin: {"session_id":"sess-u","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>","hook_event_name":"PostToolUse","tool_name":"Read","tool_input":{"file_path":"<ROOT>/src/core/fold.ts"},"tool_response":{}}
 exit: 0
@@ -207,7 +253,7 @@ exit: 0
 --- stderr
 (empty)
 
-## step 23: status
+## step 27: status
 argv: ["status","surf"]
 exit: 0
 --- stdout

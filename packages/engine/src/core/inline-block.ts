@@ -45,6 +45,87 @@ export function writebackModeFor(tool: string | undefined, env: NodeJS.ProcessEn
   return tool === 'claude-code' ? 'tool' : 'inline'
 }
 
+/**
+ * The Stop's register (invisible-layer D1): `quiet`, the default, never holds
+ * a stop — a session that owes a write-back gets one derived from its final
+ * reply (`deriveWriteBack`), and the test, merge and link asks wait for the
+ * next prompt's context instead of costing a turn of their own. `strict` is
+ * 0.41's hold, kept as the ablation arm and as `sofar drive`'s register.
+ */
+export const STOP_ENV = 'SOFAR_STOP'
+
+export function stopQuiet(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+  return env[STOP_ENV]?.trim().toLowerCase() !== 'strict'
+}
+
+/** A derived summary's cap, in UTF-16 units, the ellipsis inside it. */
+export const DERIVED_SUMMARY_MAX = 600
+/** A derived next action's cap. */
+export const DERIVED_NEXT_MAX = 300
+
+/** The write-back the quiet Stop files for a session that wrote none. */
+export interface DerivedWriteBack {
+  summary: string
+  next_action: string
+}
+
+/** Markdown a reply's line carries that a record line does not: list marks, headings, emphasis, glyph anchors. */
+function plainLine(line: string): string {
+  return line
+    .replace(/^\s*(?:[-*+]\s+|\d+[.)]\s+|>\s*|#{1,6}\s+)/, '')
+    .replace(/\*\*|__/g, '')
+    .replace(/^[\s→⚠]+/u, '')
+    .trim()
+}
+
+function clip(text: string, max: number): string {
+  if (text.length <= max) return text
+  const cut = text.slice(0, max - 1)
+  const space = cut.lastIndexOf(' ')
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}…`
+}
+
+/** A line naming the next step: `Next: …`, `→ Next — …`, `**Next action:**`, `Next steps`; never `Next, I…`. */
+const NEXT_LINE = /^next(?:\s+(?:actions?|steps?))?\s*(?:[:—–-]\s*(.*)|$)/i
+
+/**
+ * The write-back a final reply implies (invisible-layer 1.1): its first
+ * paragraph is the summary, and its next action is the line that names one
+ * (`→ Next: …`, `Next action: …`) or, with none, its last line. Fenced code
+ * is never read. With no reply text, the session's own edits say what it
+ * did. Pure: the same reply derives the same write-back on every engine.
+ */
+export function deriveWriteBack(reply: string | null, files: readonly string[] = []): DerivedWriteBack {
+  const lines: string[] = []
+  let fenced = false
+  for (const raw of (reply ?? '').split(/\r?\n/)) {
+    if (/^\s*(```|~~~)/.test(raw)) {
+      fenced = !fenced
+      continue
+    }
+    if (!fenced) lines.push(raw)
+  }
+  const plain = lines.map(plainLine)
+  const firstText = plain.findIndex((l) => l.length > 0)
+  let summary = ''
+  if (firstText >= 0) {
+    const para: string[] = []
+    for (let i = firstText; i < plain.length && plain[i]!.length > 0; i++) para.push(plain[i]!)
+    summary = para.join(' ')
+  }
+  let next = ''
+  for (let i = plain.length - 1; i >= 0 && next === ''; i--) {
+    const m = NEXT_LINE.exec(plain[i]!)
+    if (m === null) continue
+    next = (m[1] ?? '').trim() || (plain.slice(i + 1).find((l) => l.length > 0) ?? '')
+  }
+  if (next === '') next = [...plain].reverse().find((l) => l.length > 0 && l !== summary) ?? ''
+  const edited = files.filter((f) => !f.startsWith('…'))
+  if (summary === '') summary = edited.length > 0 ? `Edited ${edited.slice(0, 5).join(', ')}${edited.length > 5 ? ` and ${edited.length - 5} more` : ''}` : 'Session ended with no reply text to summarize'
+  if (next === '') next = 'Resume from this summary'
+  return { summary: clip(summary, DERIVED_SUMMARY_MAX), next_action: clip(next, DERIVED_NEXT_MAX) }
+}
+
 /** The opening fence, alone on its line. */
 export const INLINE_FENCE = '```sofar'
 

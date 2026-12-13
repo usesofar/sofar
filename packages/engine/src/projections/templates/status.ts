@@ -567,6 +567,13 @@ export interface StatusOptions {
    * `SOFAR_PAYLOAD=v034`), which renders exactly as before.
    */
   limit?: number
+  /**
+   * The read-back line (drift-hardening 3.1). `false` drops it: under the
+   * quiet default (invisible-layer 1.4, D1) a session does not open with a
+   * restatement the user must read past. Read by the hook, never here; absent
+   * renders it, as before.
+   */
+  readBack?: boolean
 }
 
 /** How the lane works — static, so it sits in the cached head (D12). */
@@ -1049,7 +1056,7 @@ export function renderStatus(state: InitiativeState, options?: StatusOptions): s
   if (rules.length > 0 || elsewhere.length > 0) protect([...rules, ...elsewhere, ''])
 
   // (11) Read-back (drift-hardening 3.1) — the last content line.
-  if (!lane && (state.current.next_action !== null || rules.length > 0 || elsewhere.length > 0)) {
+  if (!lane && options?.readBack !== false && (state.current.next_action !== null || rules.length > 0 || elsewhere.length > 0)) {
     protect([
       'Read-back: before acting, restate goal, next action, and standing constraints in one sentence each — if your restatement disagrees with this block, trust the block and say so.',
       '',

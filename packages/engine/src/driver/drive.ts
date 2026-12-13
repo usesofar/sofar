@@ -28,7 +28,7 @@ import { applicableChecks, changedPaths, checkFailureLine, checksInForce, isAppr
 import { refreshGuards } from '../core/index-tier1'
 import { recordRoot } from '../core/git'
 import { claimRunLock, probeRunLock, type RunLockOptions } from '../core/run-lock'
-import { WRITEBACK_ENV } from '../core/inline-block'
+import { STOP_ENV, WRITEBACK_ENV } from '../core/inline-block'
 import { closeLease, LEASE_ENV, leaseFile, openLease, poolLeases, postBrief, readLease, stillHeld, type Lease, type LeaseWait } from '../core/leases'
 import { changeBriefLine, leaseNotice, loggedBy, postedBrief, resumePacket, type ChangeBrief } from '../core/packets'
 import { byAge, conflictOf, footprints, readRepoView, repoRelative, type Holder, type RepoView } from '../core/footprint'
@@ -2390,8 +2390,11 @@ async function driveHolding(
       // The write-back is the closing block (4.3, D48): no operator reads a
       // driven session's last screen, which is why Claude Code's default is
       // the tool (r4-fixes H5). The lane's lease file rides the same env (3.1, D33).
+      // A driven session keeps the strict Stop (invisible-layer D1): no
+      // operator waits on its turns, and its hold is what makes it file.
       env: {
         [WRITEBACK_ENV]: 'inline',
+        [STOP_ENV]: 'strict',
         ...(leasing !== undefined && laneTask !== undefined ? { [LEASE_ENV]: leaseFile(leasing.pool, laneTask.lane.id) } : {}),
       },
       ...(leasing !== undefined && laneTask !== undefined ? { leaseHook: leasing.hook } : {}),

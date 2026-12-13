@@ -101,6 +101,98 @@ pub fn clear_told(layout: &Layout, session: &str) {
 }
 
 // ---------------------------------------------------------------------------
+// Asks the quiet Stop left for the next prompt (`core/told.ts`, invisible-layer 1.3).
+
+const ASKS_DIR: &str = "asks";
+const ASKS_VERSION: f64 = 1.0;
+
+/// `askToldKey`: the told key an ask is remembered by.
+#[must_use]
+pub fn ask_told_key(line: &str) -> String {
+    format!("?{line}")
+}
+
+fn asks_file(layout: &Layout, session: &str) -> PathBuf {
+    layout
+        .index_dir()
+        .join(ASKS_DIR)
+        .join(format!("{}.json", safe_session(session)))
+}
+
+fn read_asks(path: &std::path::Path) -> Vec<String> {
+    let Ok(bytes) = fs::read(path) else {
+        return Vec::new();
+    };
+    let Ok(Json::Obj(raw)) = json::parse(&String::from_utf8_lossy(&bytes)) else {
+        return Vec::new();
+    };
+    if raw.get("v") != Some(&Json::Num(ASKS_VERSION)) {
+        return Vec::new();
+    }
+    raw.get("asks")
+        .and_then(Json::as_arr)
+        .map(|a| a.iter().filter_map(Json::as_str).map(str::to_owned).collect())
+        .unwrap_or_default()
+}
+
+/// `deferAsks`: leave `lines` for the session's next prompt, minus any this
+/// context was already told. Returns what was left.
+pub fn defer_asks(layout: &Layout, session: &str, lines: &[String]) -> Vec<String> {
+    if session == "cli" {
+        return Vec::new();
+    }
+    let told = read_told(layout, session);
+    let mut fresh: Vec<String> = Vec::new();
+    for line in lines {
+        if !crate::text::js_trim(line).is_empty()
+            && !fresh.contains(line)
+            && !told.contains(&ask_told_key(line))
+        {
+            fresh.push(line.clone());
+        }
+    }
+    if fresh.is_empty() {
+        return Vec::new();
+    }
+    let path = asks_file(layout, session);
+    let mut asks = read_asks(&path);
+    for line in &fresh {
+        if !asks.contains(line) {
+            asks.push(line.clone());
+        }
+    }
+    let Ok(dir) = layout.ensure_index_dir() else {
+        return Vec::new();
+    };
+    if fs::create_dir_all(dir.join(ASKS_DIR)).is_err() {
+        return Vec::new();
+    }
+    let mut o = Object::with_capacity(2);
+    o.insert("v", Json::Num(ASKS_VERSION));
+    o.insert("asks", Json::Arr(asks.into_iter().map(Json::Str).collect()));
+    let mut text = json::stringify(&Json::Obj(o));
+    text.push('\n');
+    if write_file_atomic(&path, text.as_bytes()).is_err() {
+        return Vec::new();
+    }
+    let keys: Vec<String> = fresh.iter().map(|l| ask_told_key(l)).collect();
+    add_told(layout, session, &keys);
+    fresh
+}
+
+/// `takeAsks`: the asks waiting for this session, removed as they are read.
+#[must_use]
+pub fn take_asks(layout: &Layout, session: &str) -> Vec<String> {
+    if session == "cli" {
+        return Vec::new();
+    }
+    let path = asks_file(layout, session);
+    let asks = read_asks(&path);
+    let _ = fs::remove_file(&path);
+    asks
+}
+
+// ---------------------------------------------------------------------------
 // Fragments with validity epochs (`core/told.ts`, r4-fixes A4).
 
 /// `toldLinesEnabled`: `SOFAR_TOLD_LINES=off` (also `0`, `false`) is the
@@ -112,6 +204,17 @@ pub fn told_lines_enabled() -> bool {
     };
     let v = crate::text::js_trim(&raw.to_string_lossy()).to_lowercase();
     !(v == "off" || v == "0" || v == "false")
+}
+
+/// `readNoticesEnabled` (invisible-layer 1.4, D1): read-time surfacing is off
+/// unless `SOFAR_READ_NOTICES` is `on` (also `1`, `true`).
+#[must_use]
+pub fn read_notices_enabled() -> bool {
+    let Some(raw) = std::env::var_os("SOFAR_READ_NOTICES") else {
+        return false;
+    };
+    let v = crate::text::js_trim(&raw.to_string_lossy()).to_lowercase();
+    v == "on" || v == "1" || v == "true"
 }
 
 /// `entryToldKey`: an entry whose text this context holds.
@@ -248,6 +351,27 @@ mod fragment_tests {
         assert_eq!(debt_band(10), 10);
         assert_eq!(debt_band(39), 20);
         assert_eq!(debt_band(40), 40);
+    }
+
+    #[test]
+    fn deferred_asks_ride_one_prompt_in_the_typescript_bytes() {
+        let dir = crate::testing::scratch_dir("told-asks");
+        let layout = Layout::new(&dir);
+        let ask = "sofar: run the suite".to_owned();
+        assert_eq!(
+            defer_asks(&layout, "s1", &[ask.clone(), String::new(), ask.clone()]),
+            vec![ask.clone()]
+        );
+        // The file `deferAsks` writes, byte for byte (quiet-stop.test.ts pins the same).
+        assert_eq!(
+            fs::read_to_string(asks_file(&layout, "s1")).unwrap(),
+            "{\"v\":1,\"asks\":[\"sofar: run the suite\"]}\n"
+        );
+        assert!(read_told(&layout, "s1").contains(&ask_told_key(&ask)));
+        assert!(defer_asks(&layout, "s1", std::slice::from_ref(&ask)).is_empty());
+        assert_eq!(take_asks(&layout, "s1"), vec![ask]);
+        assert!(take_asks(&layout, "s1").is_empty());
+        assert!(defer_asks(&layout, "cli", &["x".to_owned()]).is_empty());
     }
 
     #[test]

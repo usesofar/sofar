@@ -483,7 +483,8 @@ describe('the shims themselves, run by their hooks.json command through the buil
     }
     const command = config.hooks[event]?.[0]?.hooks[0]?.command ?? ''
     // A hermetic env: no driver nudge or session pointer from the run this suite executes in.
-    const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('SOFAR_')))
+    // It asserts the strict Stop's hold (invisible-layer 1.1).
+    const env = { ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('SOFAR_'))), SOFAR_STOP: 'strict' }
     return spawnSync('sh', ['-c', command], {
       cwd: repo.sub,
       input: JSON.stringify(body),
