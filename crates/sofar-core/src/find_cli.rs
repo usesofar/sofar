@@ -67,9 +67,10 @@ pub fn run_find(
     let root_text = posix_normalize(&root.to_string_lossy(), false);
     let layout = Layout::new(root);
     let result = find_from(&layout, query, initiative, hops);
+    let named = named_block(&layout, &result);
     CmdResult {
         exit_code: 0,
-        stdout: render_plain(&root_text, &result),
+        stdout: render_plain(&root_text, &result, named),
         stderr: String::new(),
     }
 }
@@ -319,8 +320,100 @@ fn matched_block(matches: &[SeedMatch], omitted: usize) -> Block {
     }
 }
 
+/// `namedBlock` (quieter-layer 2.3): every decision whose guard covers a path
+/// seed or whose prose names it, and every memory naming it — an edit
+/// notice's candidates, uncapped. Guards, ruled mentions, memories, unruled
+/// mentions; newest first within each.
+fn named_block(layout: &Layout, result: &ReachResult) -> Option<Block> {
+    use crate::guards::GuardDomain;
+    use crate::index_tier1::{
+        memory_hits_for_subject, memory_surfacing_enabled, refresh_guards, scope_hits_for_subject,
+    };
+    if result.seed.kind != Some(SeedKind::Node(NodeKind::File)) {
+        return None;
+    }
+    let index = refresh_guards(layout);
+    let memories = memory_surfacing_enabled();
+    let retire = crate::projections::retire_enabled();
+    // (tier, ts, id, head, prose, relation)
+    let mut rows: Vec<(usize, &str, &str, String, String, String)> = Vec::new();
+    for id in &result.seed.ids {
+        let path = id.strip_prefix("file:").unwrap_or(id);
+        for hit in scope_hits_for_subject(&index, GuardDomain::Path, path) {
+            let d = hit.decision;
+            if d.until.is_some()
+                || (retire && d.superseded_by.is_some())
+                || rows.iter().any(|r| r.2 == d.id)
+            {
+                continue;
+            }
+            let tier = if hit.guarded {
+                0
+            } else if d.rule.is_some() {
+                1
+            } else {
+                3
+            };
+            #[allow(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "an ordinal is a whole number ≥ 1"
+            )]
+            let head = decision_handle(&d.initiative, Some(d.ordinal as usize), &d.id);
+            let prose = match &d.rule {
+                Some(rule) => format!("rule: \"{rule}\""),
+                None => format!("chose {}", d.chose),
+            };
+            let how = if hit.guarded {
+                format!("guards it (guard: {})", d.guard.as_deref().unwrap_or(""))
+            } else {
+                "names it".to_owned()
+            };
+            rows.push((tier, &d.ts, &d.id, head, prose, how));
+        }
+        if !memories {
+            continue;
+        }
+        for hit in memory_hits_for_subject(&index, path) {
+            let m = hit.memory;
+            if m.superseded_by.is_some() || rows.iter().any(|r| r.2 == m.id) {
+                continue;
+            }
+            rows.push((
+                2,
+                &m.ts,
+                &m.id,
+                format!("{} M{}", m.initiative, number_to_string(m.ordinal)),
+                m.text.clone(),
+                "names it (repo memory)".to_owned(),
+            ));
+        }
+    }
+    if rows.is_empty() {
+        return None;
+    }
+    rows.sort_by(|a, b| {
+        a.0.cmp(&b.0)
+            .then_with(|| crate::text::cmp_utf16(b.1, a.1))
+            .then_with(|| crate::text::cmp_utf16(a.2, b.2))
+    });
+    Some(Block {
+        title: format!("Guarding or naming it ({})", rows.len()),
+        entries: rows
+            .into_iter()
+            .map(|(_, ts, id, head, prose, how)| {
+                (
+                    format!("{head}  {}", day(ts)),
+                    vec![clip(&prose, PROSE), format!("{how} · event {id}")],
+                )
+            })
+            .collect(),
+        omitted: 0,
+    })
+}
+
 /// `renderPlain`.
-fn render_plain(root: &str, result: &ReachResult) -> String {
+fn render_plain(root: &str, result: &ReachResult, named: Option<Block>) -> String {
     let seed = &result.seed;
     let mut lines: Vec<String> = vec![
         match seed.kind {
@@ -342,6 +435,16 @@ fn render_plain(root: &str, result: &ReachResult) -> String {
         lines.push(format!("Paths ({} recorded):", seed.ids.len()));
         for id in &seed.ids {
             lines.push(format!("  {}", id.strip_prefix("file:").unwrap_or(id)));
+        }
+        lines.push(String::new());
+    }
+    if let Some(block) = named {
+        lines.push(format!("{}:", block.title));
+        for (head, detail) in block.entries {
+            lines.push(format!("  {head}"));
+            for line in detail {
+                lines.push(format!("      {line}"));
+            }
         }
         lines.push(String::new());
     }

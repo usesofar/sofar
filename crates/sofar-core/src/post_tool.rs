@@ -320,12 +320,6 @@ impl<'a> Entry<'a> {
             Entry::Memory(m) => &m.id,
         }
     }
-    fn initiative(self) -> &'a str {
-        match self {
-            Entry::Decision(d) => &d.initiative,
-            Entry::Memory(m) => &m.initiative,
-        }
-    }
     fn ts(self) -> &'a str {
         match self {
             Entry::Decision(d) => &d.ts,
@@ -508,43 +502,6 @@ fn order_notices<'a>(
     ordered
 }
 
-/// `overflowLine`: the one line for what did not render.
-fn overflow_line(dropped: &[ScopeNotice<'_>]) -> Option<String> {
-    let first = dropped.first()?;
-    let mut wheres: Vec<&str> = Vec::new();
-    for n in dropped {
-        if !wheres.contains(&n.entry.initiative()) {
-            wheres.push(n.entry.initiative());
-        }
-    }
-    let pointer = if first.domain == GuardDomain::Path {
-        format!("sofar find {}", first.rendered)
-    } else {
-        "read their decisions.md".to_owned()
-    };
-    let memories = dropped
-        .iter()
-        .filter(|n| matches!(n.entry, Entry::Memory(_)))
-        .count();
-    let decisions = dropped.len() - memories;
-    let mut what: Vec<String> = Vec::new();
-    if decisions > 0 {
-        what.push(format!("{decisions} more decision(s)"));
-    }
-    if memories > 0 {
-        what.push(format!(
-            "{memories} more {}",
-            if memories == 1 { "memory" } else { "memories" }
-        ));
-    }
-    Some(format!(
-        "sofar: …and {} on {} (in {}) — {pointer}.",
-        what.join(" and "),
-        first.rendered,
-        wheres.join(", ")
-    ))
-}
-
 /// `storedRelevance` (typed-judge D10): rows for the paths these notices
 /// name, read only when some tier has two notices to order.
 fn stored_relevance(
@@ -699,22 +656,20 @@ fn scope_notice_with(
         .take(SCOPE_DECISIONS_MAX)
         .map(|n| scope_notice_line(n, slug))
         .collect();
-    // The budget counts the overflow line too. A decision that does not fit
-    // joins the count rather than being cut, and the first line always
-    // renders whole: a rule is never clipped (drift-hardening D2).
+    // A decision that does not fit the budget is left untold rather than cut,
+    // and the first line always renders whole: a rule is never clipped
+    // (drift-hardening D2). The untold are not counted on a line of their own
+    // (quieter-layer 2.3): `sofar find <path>` lists them all.
     let length_of = |k: usize| -> usize {
-        let over = overflow_line(&ordered[k..]).map_or(0, |l| utf16_len(&l));
         rendered[..k]
             .iter()
             .map(|l| utf16_len(l) + 1)
             .sum::<usize>()
-            + over
     };
     let mut kept = rendered.len();
     while kept > 1 && length_of(kept) > SCOPE_NOTICE_BUDGET {
         kept -= 1;
     }
-    let over = overflow_line(&ordered[kept..]);
     if fragments {
         for n in &ordered[..kept] {
             if n.domain == GuardDomain::Path {
@@ -724,7 +679,6 @@ fn scope_notice_with(
         }
     }
     let mut lines: Vec<String> = rendered[..kept].to_vec();
-    lines.extend(over);
     // A rule this call already gave in full, or a bound line earlier this
     // session, is named by its handle alone.
     let given: Vec<&str> = ordered[..kept]

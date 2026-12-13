@@ -2926,17 +2926,15 @@ function scopeNotice(
 
     const ordered = orderNotices(notices, slug, storedRelevance(sofarDir, index, notices))
     const rendered = ordered.slice(0, SCOPE_DECISIONS_MAX).map((n) => scopeNoticeLine(n, slug))
-    // The budget counts the overflow line too. A decision that does not fit
-    // joins the count rather than being cut, and the first line always renders
-    // whole: a rule is never clipped (drift-hardening D2).
+    // A decision that does not fit the budget is left untold rather than cut,
+    // and the first line always renders whole: a rule is never clipped
+    // (drift-hardening D2). What is left untold is not counted on a line of
+    // its own (quieter-layer 2.3): `sofar find <path>` lists every decision
+    // and memory that guards or names the path, uncapped.
     let kept = rendered.length
-    const lengthOf = (k: number): number => {
-      const over = overflowLine(ordered.slice(k))
-      return rendered.slice(0, k).reduce((sum, line) => sum + line.length + 1, 0) + (over === null ? 0 : over.length)
-    }
+    const lengthOf = (k: number): number => rendered.slice(0, k).reduce((sum, line) => sum + line.length + 1, 0)
     while (kept > 1 && lengthOf(kept) > SCOPE_NOTICE_BUDGET) kept -= 1
-    const over = overflowLine(ordered.slice(kept))
-    const lines = over === null ? rendered.slice(0, kept) : [...rendered.slice(0, kept), over]
+    const lines = rendered.slice(0, kept)
     if (fragments) {
       for (const n of ordered.slice(0, kept)) {
         if (n.domain === 'path') tell.push(entryToldKey(noticeEntry(n).id), pointToldKey(noticeEntry(n).id))
@@ -2963,23 +2961,6 @@ function scopeNotice(
   } catch {
     return []
   }
-}
-
-/** The one line for what did not render, or null when everything did. */
-function overflowLine(dropped: readonly ScopeNotice[]): string | null {
-  if (dropped.length === 0) return null
-  const first = dropped[0]!
-  const where = [...new Set(dropped.map((n) => noticeEntry(n).initiative))].join(', ')
-  // Not a pointer at `sofar doctor`: doctor audits ONE initiative, and the
-  // decisions dropped here may live in several.
-  const pointer = first.domain === 'path' ? `sofar find ${first.rendered}` : 'read their decisions.md'
-  const memories = dropped.filter((n) => n.memory !== undefined).length
-  const decisions = dropped.length - memories
-  const what = [
-    ...(decisions > 0 ? [`${decisions} more decision(s)`] : []),
-    ...(memories > 0 ? [`${memories} more ${memories === 1 ? 'memory' : 'memories'}`] : []),
-  ].join(' and ')
-  return `sofar: …and ${what} on ${first.rendered} (in ${where}) — ${pointer}.`
 }
 
 /**
