@@ -638,6 +638,7 @@ pub fn handle_session_start(root: &Path, input: &str) -> CmdResult {
     let repo_memory = read_repo_memory(&layout);
     let git = read_git_state(root);
     let git_for_told = git.clone();
+    let delta_rendered = since.is_some();
     if let (Some(sid), Some(g)) = (session_id, &git) {
         note_upstream(&layout, sid, &g.branch, g.upstream_full.as_deref());
     }
@@ -715,11 +716,14 @@ pub fn handle_session_start(root: &Path, input: &str) -> CmdResult {
     if let Some(sid) = session_id {
         crate::injected::write_injected(&layout, sid, &crate::injected::snapshot_of(&state));
     }
-    // The told set starts from what this block told (r4-fixes A4).
+    // The told set starts from what this block told (r4-fixes A4). A
+    // re-injection renders no Git line (quieter-layer D7), so it seeds no push
+    // state: the next prompt tells it.
     if let Some(sid) = session_id
         && crate::told::told_lines_enabled()
     {
-        seed_told(&layout, sid, &state, &status, git_for_told.as_ref());
+        let told_git = if delta_rendered { None } else { git_for_told.as_ref() };
+        seed_told(&layout, sid, &state, &status, told_git);
     }
     // The session's name (session-naming D1): the slug and the focus task the
     // block leads with, handed to Claude Code as a title. Only an absent,

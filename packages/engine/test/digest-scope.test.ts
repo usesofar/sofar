@@ -2,6 +2,7 @@
 // re-injection on compact/resume): the BEARING and RE-INJECTION paragraphs of
 // SPEC §Digest composition.
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { makeEvent } from '../src/core/envelope'
@@ -9,6 +10,7 @@ import { emptyState } from '../src/core/fold'
 import { appendEvent } from '../src/core/log'
 import { lexicalCounts } from '../src/core/lexicon'
 import { readInjected, snapshotOf, writeInjected } from '../src/core/injected'
+import { readTold } from '../src/core/told'
 import { handleSessionStart } from '../src/cli/event'
 import { bearingMask, ruleBearsOnFiles, scopeRepoMemory } from '../src/projections/templates/shared'
 import { scopeLine } from '../src/projections/templates/status'
@@ -100,11 +102,34 @@ describe('compact and resume re-inject what changed (2.2, D2)', () => {
     expect(quiet).toContain('the full digest is `sofar status`')
     expect(quiet.length).toBeLessThan(full.length)
 
-    emit(f, 'decision_logged', { chose: 'Soft delete', over: 'Hard delete', because: 'b' })
+    emit(f, 'decision_logged', { chose: 'Soft delete trips', over: 'Hard delete trips', because: 'b' })
     const changed = start(f, 'compact')
-    expect(changed).toMatch(/- new decision \[D2·[a-z0-9]{4}\] Soft delete/)
+    expect(changed).toMatch(/- new decision \[D2·[a-z0-9]{4}\] Soft delete trips/)
+    // D9: the rejected approach that bears on the focus is restated, short form;
+    // D1's (zones over UTC) bears on nothing here and stays in decisions.md.
+    expect(changed).toMatch(/Rejected approaches that bear on this work — do NOT re-propose \(1 of 2\):\n- \[D2·[a-z0-9]{4}\] Hard delete trips\n/)
+    expect(changed).not.toContain('UTC')
 
     // A different session's compact has no snapshot of its own: the whole digest.
     expect(start(f, 'compact', 'sess-2')).not.toContain('what changed since')
+  })
+
+  it('a re-injection shows no Git line, so it leaves the push state untold for the next prompt (ql-lines seeding)', () => {
+    const f = fx()
+    rmSync(join(f.root, '.git'), { recursive: true, force: true })
+    const git = (...args: string[]): void => {
+      spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd: f.root })
+    }
+    git('init', '-q', '-b', 'main')
+    git('commit', '-q', '--allow-empty', '-m', 'first')
+    emit(f, 'session_ended', { summary: 's', next_action: 'Build trip delete' })
+    const sofar = join(f.root, '.sofar')
+    const full = start(f, 'startup')
+    const pushed = [...readTold(sofar, 'sess-1')].some((k) => k.startsWith('push='))
+    expect(full).toContain('Git: ')
+    expect(pushed).toBe(true)
+    const quiet = start(f, 'compact')
+    expect(quiet).not.toContain('Git: ')
+    expect([...readTold(sofar, 'sess-1')].some((k) => k.startsWith('push='))).toBe(false)
   })
 })

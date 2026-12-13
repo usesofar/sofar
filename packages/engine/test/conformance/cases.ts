@@ -1617,7 +1617,7 @@ export const CASES: ConformanceCase[] = [
         tool_calls: [{ tool_name: 'Read', tool_input: { file_path: '<ROOT>/src/core/fold.ts' }, tool_use_id: 'tu-4', tool_response: {} }],
       }), { env: { SOFAR_TOLD_LINES: 'off' } }),
       s('compact: the set is cleared and seeded again', ['event', 'session-start'], start({ session_id: 'sess-t', source: 'compact' })),
-      s('…so the first prompt after it is quiet on the push state too', ['event', 'user-prompt'], prompt({ session_id: 'sess-t' })),
+      s('…so the first prompt after it tells the push state the re-injection left out', ['event', 'user-prompt'], prompt({ session_id: 'sess-t' })),
     ],
   },
   {

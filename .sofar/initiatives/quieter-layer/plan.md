@@ -22,4 +22,4 @@ Progress: 6/8 tasks done (75%)
 
 - [ ] 3.1 Merge the lanes, A/B against 0.42.0 on a real transcript, release 0.43.0
 
-Next action: Merge ql-digest with the other lanes; re-record goldens if notice lines collide
+Next action: Merge ql-digest back into quieter-layer

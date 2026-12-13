@@ -1,5 +1,15 @@
 # Golden manifest (rust-core D11)
 
+RE-RECORDED for **quieter-layer D9 and the ql-lines merge** (branch
+ql-digest) from the TypeScript reference; the Rust core (release build)
+reproduces them. 3 goldens move, for these reasons and no other: (a)
+repo.session-start: a re-injection restates the rejected approaches that
+bear on the focus (`Rejected approaches that bear on this work — do NOT
+re-propose (k of n):`, §Digest composition); (b) syn.told-lines and
+syn.surfacing: a re-injection renders no Git line, so it no longer seeds the
+push state into the told set, and the first prompt after a compact tells it
+once (`main @ ce11ce1, never pushed.`).
+
 RE-RECORDED for **quieter-layer 2.1 and 2.2** (branch ql-digest) from the
 TypeScript reference; the Rust core (release build) reproduces them. 11
 goldens move (cell.calib-1, cell.round-1-sofar, repo.branch-elsewhere,

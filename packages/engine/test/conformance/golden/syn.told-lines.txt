@@ -92,12 +92,12 @@ exit: 0
 --- stderr
 (empty)
 
-## step 11: …so the first prompt after it is quiet on the push state too
+## step 11: …so the first prompt after it tells the push state the re-injection left out
 argv: ["event","user-prompt"]
 stdin: {"session_id":"sess-t","transcript_path":"<ROOT>/transcript.jsonl","cwd":"<ROOT>","hook_event_name":"UserPromptSubmit","prompt":"continue"}
 exit: 0
 --- stdout
-{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"sofar: [D1·984a] guard crossed — \"Never edit files under src/legacy/.\" — 1 event(s): src/legacy/new.ts (guard: path:src/legacy/**).\nsofar: 9 unwritten events in THIS session — if the current batch of work is complete, write back now with sofar_end_session (summary + next action) while context is warm; an unwritten session gets force-blocked at Stop.","sessionTitle":"surf 1.1 #sess"}}
+{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"sofar: [D1·984a] guard crossed — \"Never edit files under src/legacy/.\" — 1 event(s): src/legacy/new.ts (guard: path:src/legacy/**).\nsofar: main @ ce11ce1, never pushed.\nsofar: 9 unwritten events in THIS session — if the current batch of work is complete, write back now with sofar_end_session (summary + next action) while context is warm; an unwritten session gets force-blocked at Stop.","sessionTitle":"surf 1.1 #sess"}}
 --- stderr
 (empty)
 

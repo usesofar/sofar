@@ -1138,8 +1138,10 @@ export function handleSessionStart(rootDir: string, input: string, declared?: Ho
     // reads the key, and only an absent, derived or sofar-owned title is
     // replaced; otherwise the block goes out plain, byte-identical.
     // The told set starts from what this block told (r4-fixes A4): its
-    // entries, and the push state its Git line gave.
-    if (sessionId !== null && toldLinesEnabled()) seedTold(ctx.sofarDir, sessionId, state, status, git)
+    // entries, and the push state its Git line gave. A re-injection renders
+    // no Git line (quieter-layer D7), so it seeds no push state: the next
+    // prompt tells it.
+    if (sessionId !== null && toldLinesEnabled()) seedTold(ctx.sofarDir, sessionId, state, status, since === null ? git : null)
     const title =
       host.tool === 'claude-code' ? titleToApply(hook, sessionTitle(slug, focusTask(state)?.task.id ?? null, sessionId), ctx.sofarDir) : null
     return withSessionTitle('session-start', { ...OK, stdout: status }, title)
