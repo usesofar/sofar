@@ -2,8 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { basename, join, relative, sep } from 'node:path'
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
-import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js'
+import { isInitializeRequest, WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/server'
 import { watch } from 'chokidar'
 import { emptyState, foldLog, type InitiativeState } from '../core/fold'
 import { createSofarServer } from '../mcp/server'
@@ -229,7 +228,7 @@ export async function startServer(options: ServeOptions): Promise<ServeHandle> {
   // One transport (and one fresh SofarServerHandle behind it) per MCP
   // session: the per-session ToolContext keeps the BD58 active-session pin
   // isolated between concurrent agent sessions on this daemon.
-  const mcpTransports = new Map<string, StreamableHTTPServerTransport>()
+  const mcpTransports = new Map<string, WebStandardStreamableHTTPServerTransport>()
 
   function readBody(req: IncomingMessage): Promise<unknown> {
     return new Promise((resolveBody) => {
@@ -246,6 +245,56 @@ export async function startServer(options: ServeOptions): Promise<ServeHandle> {
     })
   }
 
+  /**
+   * The v2 SDK's transport speaks Web Request/Response (quieter-layer 1.1);
+   * node:http is bridged here rather than through @modelcontextprotocol/node,
+   * one dependency fewer. The body is already parsed, so it rides as
+   * parsedBody and the Request carries none.
+   */
+  async function bridgeMcp(
+    transport: WebStandardStreamableHTTPServerTransport,
+    req: IncomingMessage,
+    res: ServerResponse,
+    parsedBody?: unknown,
+  ): Promise<void> {
+    const headers = new Headers()
+    for (const [name, value] of Object.entries(req.headers)) {
+      if (value === undefined) continue
+      for (const v of Array.isArray(value) ? value : [value]) headers.append(name, v)
+    }
+    const abort = new AbortController()
+    res.on('close', () => abort.abort())
+    const request = new Request(`http://${req.headers.host ?? '127.0.0.1'}${req.url ?? '/mcp'}`, {
+      method: req.method,
+      headers,
+      signal: abort.signal,
+    })
+    const response = await transport.handleRequest(request, parsedBody !== undefined ? { parsedBody } : undefined)
+    const outHeaders: Record<string, string | string[]> = {}
+    response.headers.forEach((value, name) => {
+      const prior = outHeaders[name]
+      outHeaders[name] = prior === undefined ? value : [...(Array.isArray(prior) ? prior : [prior]), value]
+    })
+    res.writeHead(response.status, outHeaders)
+    if (response.body === null) {
+      res.end()
+      return
+    }
+    // SSE streams stay open; pump chunk by chunk and stop when the client goes.
+    const reader = response.body.getReader()
+    abort.signal.addEventListener('abort', () => void reader.cancel().catch(() => {}))
+    try {
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        res.write(value)
+      }
+    } catch {
+      // client went away mid-stream
+    }
+    res.end()
+  }
+
   function mcpError(res: ServerResponse, status: number, message: string): void {
     // JSON-RPC error shape — MCP clients parse this, not our {error} shape.
     json(res, status, { jsonrpc: '2.0', error: { code: -32000, message }, id: null })
@@ -259,11 +308,11 @@ export async function startServer(options: ServeOptions): Promise<ServeHandle> {
         const body = await readBody(req)
         const existing = sessionId !== undefined ? mcpTransports.get(sessionId) : undefined
         if (existing !== undefined) {
-          await existing.handleRequest(req, res, body)
+          await bridgeMcp(existing, req, res, body)
           return
         }
         if (sessionId === undefined && isInitializeRequest(body)) {
-          const transport = new StreamableHTTPServerTransport({
+          const transport = new WebStandardStreamableHTTPServerTransport({
             sessionIdGenerator: () => randomUUID(),
             // Second lock on the same door (the handler already checked Host).
             // allowedOrigins is deliberately NOT set: the SDK treats a missing
@@ -280,7 +329,7 @@ export async function startServer(options: ServeOptions): Promise<ServeHandle> {
           }
           const handle = createSofarServer({ rootDir: options.root })
           await handle.server.connect(transport)
-          await transport.handleRequest(req, res, body)
+          await bridgeMcp(transport, req, res, body)
           return
         }
         mcpError(
@@ -302,7 +351,7 @@ export async function startServer(options: ServeOptions): Promise<ServeHandle> {
           )
           return
         }
-        await transport.handleRequest(req, res)
+        await bridgeMcp(transport, req, res)
         return
       }
       mcpError(res, 405, 'Method not allowed')

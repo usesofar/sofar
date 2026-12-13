@@ -6388,6 +6388,18 @@ Transport only — tool definitions, results, and typed errors are
 parity-locked stdio vs HTTP by test. Daemon absent → the HTTP connection
 is refused immediately (never a hang); the documented fallback is to
 start `sofar serve` or keep the stdio registration.
+Protocol revisions (quieter-layer 1.1, quieter-layer D1): the server is built on
+`@modelcontextprotocol/server` v2. Over stdio it serves BOTH eras from one
+connection's opening message: an `initialize` (2025-11-25 and earlier —
+Claude Code, Codex and Cursor today) pins a 2025-era instance; a
+`server/discover` or a request carrying the 2026-07-28 `_meta` envelope pins
+a 2026-07-28 instance; a client that probes with `server/discover` and then
+falls back to `initialize` is served the 2025 era. Every instance on one
+connection shares one ToolContext and active-session pin. Tool definitions,
+results, typed errors and instructions are byte-identical across eras. The
+`/mcp` daemon endpoint stays session-based 2025-era Streamable HTTP: the
+2026-07-28 HTTP binding has no sessions, and the per-session pin above
+depends on one.
 Write tools (update_task, log_decision, add_note, update_plan) with
 `initiative` omitted resolve to the ACTIVE session's pinned initiative when
 one exists (task 12.1, BD58) — the pin is set by start_session, so a

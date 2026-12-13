@@ -7,8 +7,8 @@ sofar protocol block below. The archived pre-migration prose record
 authoritative contracts.
 
 ## Engineering conventions
-- TypeScript strict mode; Node ≥18; ES modules.
-- Dependencies: @modelcontextprotocol/sdk, commander, chokidar (watcher),
+- TypeScript strict mode; Node ≥20 (quieter-layer D2); ES modules.
+- Dependencies: @modelcontextprotocol/server (client in tests), commander, chokidar (watcher),
   ulid. Nothing else without logging a Decision.
 - Tests: vitest; every core module ships with tests; acceptance criteria in
   docs/SPEC.md §Acceptance criteria define "done" — do not mark a task
