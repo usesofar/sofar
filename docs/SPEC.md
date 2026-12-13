@@ -1233,8 +1233,15 @@ The session's told set (core/told, in the derived index) holds:
   SEEDED at SessionStart with every `- [D<n>…]` / `- [M<n>]` line of the
   block it rendered, and added by the recall block and by every notice;
 - `!<event id>` — an entry a notice told at the point of use;
-- `push=<branch>@<head>:<origin tip or ->` — the push state, seeded from the
-  block's Git line;
+- `push=<branch>:<=|>><origin tip or ->` — the push state, seeded from the
+  block's Git line: `=` when HEAD is the origin tip, `>` when it is not. HEAD
+  itself is not in the epoch (quieter-layer 2.4): a commit of the session's
+  own moved it and re-told, on the next prompt, a line saying what the session
+  had just done. A push, a fetch that moves the tip, or a branch switch still
+  tells it;
+- `repeat=<h8>,<h8>…` — the previous prompt's standing-state lines (crossed
+  rules, the file and cross-initiative conflict lines, the reachable peer, the
+  parallel wrap), each as the first 8 hex of its sha256;
 - `debt=<band>` — the debt nudge's band (5–9 → 5, 10–19 → 10, 20–39 → 20, …);
 - `batch=1` — this session's PostToolBatch has run (below).
 SessionStart `compact` / `clear` deletes the set, so every epoch re-arms.
@@ -1250,6 +1257,14 @@ RULES, while `SOFAR_TOLD_LINES` is not `off`:
 - The prompt hook's push line renders only when the push epoch moved; the debt
   nudge only when the band differs from the one told, and a debt under the
   floor forgets the band.
+- A standing-state line renders only when the previous prompt did not print it
+  word for word (quieter-layer 2.4): it is told when its condition starts or
+  its words change, and again once it has cleared for a prompt and returns.
+  The context that heard it still holds it: compaction and /clear delete the
+  set, so a line is told again there, and `sofar status` keeps the file
+  conflicts and the Git line. Deferred asks, the engine line,
+  the landed notice, the drive lines, recall, the work map and the paged
+  clauses keep their own once rules and are not filtered.
 - RECALL: at most 8 entries in 2,500 chars, none with `@`, each ONE line clipped
   to 280 — `- [D<n>·xxxx] rule: "<rule>"`, else `- [D<n>·xxxx] chose
   <chose>`, else `- [M<n>] memory: <text>` — and each adds `@`.
