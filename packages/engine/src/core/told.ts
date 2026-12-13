@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { writeFileAtomic } from './atomic'
@@ -180,6 +181,34 @@ export function fragmentEpoch(told: ReadonlySet<string>, name: string): string |
   const prefix = `${name}=`
   for (const key of told) if (key.startsWith(prefix)) return key.slice(prefix.length)
   return null
+}
+
+/**
+ * The prompt hook's standing-state lines (quieter-layer 2.4): a conflict, a
+ * crossed rule, a reachable peer, a parallel wrap. Each says the same thing on
+ * every prompt while its condition holds, so a line the previous prompt
+ * already printed, word for word, is not printed again. The fragment holds
+ * the previous prompt's lines as 8-hex sha256 prefixes; a line that clears
+ * and returns is told again, and compaction (which deletes the set) re-tells
+ * every one.
+ */
+export const REPEAT_FRAGMENT = 'repeat'
+
+const lineDigest = (line: string): string => createHash('sha256').update(line).digest('hex').slice(0, 8)
+
+/**
+ * The lines the previous prompt did not print, and the fragment's new epoch
+ * (null when there are none). `told` null — `SOFAR_TOLD_LINES=off` — keeps
+ * every line.
+ */
+export function unrepeated(told: ReadonlySet<string> | null, lines: readonly string[]): { fresh: string[]; epoch: string | null } {
+  if (told === null) return { fresh: [...lines], epoch: null }
+  const before = new Set((fragmentEpoch(told, REPEAT_FRAGMENT) ?? '').split(',').filter((d) => d !== ''))
+  const digests = lines.map(lineDigest)
+  return {
+    fresh: lines.filter((_, i) => !before.has(digests[i] as string)),
+    epoch: digests.length === 0 ? null : [...new Set(digests)].join(','),
+  }
 }
 
 /** Set a state fragment's epoch (null forgets it). Silent on failure, like addTold: a lost write re-tells. */

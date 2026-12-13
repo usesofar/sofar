@@ -1,12 +1,7 @@
 import { withActivityGuidance } from '../core/derived'
 import { stopQuiet, writebackMode, writebackModeFor, type WritebackMode } from '../core/inline-block'
-import { Server } from '@modelcontextprotocol/sdk/server/index.js'
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
-import {
-  CallToolRequestSchema,
-  ListToolsRequestSchema,
-  type CallToolResult,
-} from '@modelcontextprotocol/sdk/types.js'
+import { Server, type CallToolResult, type Tool } from '@modelcontextprotocol/server'
+import { serveStdio } from '@modelcontextprotocol/server/stdio'
 import {
   TOOL_DEFS,
   TOOL_NAMES,
@@ -261,7 +256,16 @@ export interface CreateSofarServerOptions {
 }
 
 export interface SofarServerHandle {
+  /** One built protocol instance — what an in-memory or HTTP transport connects to. */
   server: Server
+  /**
+   * A fresh protocol instance over the SAME tool context and session pin
+   * (quieter-layer 1.1). serveStdio may build two per connection — a
+   * 2026-07-28 `server/discover` probe, then the 2025-era instance a client
+   * that falls back to `initialize` is pinned to — and both must serve one
+   * record and one active session.
+   */
+  buildServer(): Server
   context: ToolContext
   rootDir: string
   /** The in-memory active session, if any (BD15) — exposed for tests. */
@@ -283,35 +287,37 @@ export function createSofarServer(options: CreateSofarServerOptions = {}): Sofar
   const adoptWorktree = hostSessionId === undefined && options.adoptWorktree === true
   const startedAtMs = options.startedAtMs ?? Date.now()
 
-  const server = new Server(
-    { name: SERVER_NAME, version: SERVER_VERSION },
-    {
-      capabilities: { tools: {} },
-      // A server handed a Claude Code session id is that session's child, so it
-      // teaches Claude Code's write-back (r4-fixes H5).
-      instructions: serverInstructions(
-        hostSessionId !== undefined,
-        listedTools(),
-        writebackModeFor(hostSessionId !== undefined ? 'claude-code' : undefined),
-        clausesPagedOut(rootDir),
-      ),
-    },
+  // A server handed a Claude Code session id is that session's child, so it
+  // teaches Claude Code's write-back (r4-fixes H5).
+  const instructions = serverInstructions(
+    hostSessionId !== undefined,
+    listedTools(),
+    writebackModeFor(hostSessionId !== undefined ? 'claude-code' : undefined),
+    clausesPagedOut(rootDir),
   )
   const alwaysLoaded = alwaysLoadedTools()
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({
+  const buildServer = (): Server => {
+  const server = new Server(
+    { name: SERVER_NAME, version: SERVER_VERSION },
+    { capabilities: { tools: {} }, instructions },
+  )
+
+  server.setRequestHandler('tools/list', async () => ({
     tools: TOOL_DEFS.map((tool) => ({
       name: tool.name,
       // "Log only why" (r1-fixes 2.5, D24): the two write tools that take
       // prose say once what hooks already capture. Read at list time so the
       // ablation arm (SOFAR_ACTIVITY=off) removes the telling with the showing.
       description: withActivityGuidance(tool.name, tool.description),
-      inputSchema: tool.inputSchema,
+      // Schema-package JSON Schema; v2 types it as JSONValue-only (same bytes).
+      inputSchema: tool.inputSchema as unknown as Tool['inputSchema'],
+      annotations: tool.annotations,
       ...(alwaysLoaded.includes(tool.name) ? { _meta: { 'anthropic/alwaysLoad': true } } : {}),
     })),
   }))
 
-  server.setRequestHandler(CallToolRequestSchema, async (request): Promise<CallToolResult> => {
+  server.setRequestHandler('tools/call', async (request): Promise<CallToolResult> => {
     const name = request.params.name
     const args: unknown = request.params.arguments ?? {}
     const started = Date.now()
@@ -374,14 +380,21 @@ export function createSofarServer(options: CreateSofarServerOptions = {}): Sofar
       return errorResult(toolError)
     }
   })
+  return server
+  }
 
   return {
-    server,
+    server: buildServer(),
+    buildServer,
     context,
     rootDir,
     getActiveSession: () => context.session.get(),
     async connectStdio() {
-      await server.connect(new StdioServerTransport())
+      // serveStdio owns the era decision (quieter-layer 1.1): an `initialize`
+      // pins a 2025-era instance (Claude Code, Codex, Cursor today); a
+      // `server/discover` or a request carrying the 2026-07-28 envelope pins
+      // a modern one. Both come from buildServer, so both share this context.
+      serveStdio(buildServer)
     },
   }
 }

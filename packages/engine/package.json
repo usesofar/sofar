@@ -4,7 +4,7 @@
   "description": "Sofar v1 engine — event log core, MCP server, CLI, hooks",
   "type": "module",
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "bin": {
     "sofar": "dist/cli.js",
@@ -42,8 +42,9 @@
     "bench:find": "node bench/find.mjs"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.5.0",
+    "@modelcontextprotocol/server": "^2.5.0",
     "@sofar/schema": "*",
-    "@modelcontextprotocol/sdk": "^1.32.2",
     "chokidar": "^5.0.0",
     "commander": "^15.0.0",
     "ulid": "^3.0.2"

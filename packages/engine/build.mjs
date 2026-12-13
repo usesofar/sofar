@@ -58,7 +58,7 @@ const cliShared = {
   bundle: true,
   platform: 'node',
   format: 'esm',
-  target: 'node18',
+  target: 'node20',
   // Hook shim sources ship INSIDE the bundle as text — only dist/ is
   // published, so `sofar init` can never read src/hooks/ at runtime.
   loader: { '.sh': 'text' },
@@ -99,7 +99,7 @@ await build({
   bundle: true,
   platform: 'node',
   format: 'esm',
-  target: 'node18',
+  target: 'node20',
   outdir: 'dist',
   banner: { js: requireShim },
   define,

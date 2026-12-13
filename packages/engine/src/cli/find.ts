@@ -10,6 +10,15 @@ import {
   type ReachResult,
 } from '../core/index-reach'
 import { reachDecisionHandle } from '../core/handle'
+import {
+  memoryHitsForSubject,
+  memorySurfacingEnabled,
+  refreshGuards,
+  scopeHitsForSubject,
+  type ScopedDecision,
+  type ScopedMemory,
+} from '../core/index-tier1'
+import { retireEnabled } from '../core/retire'
 import { clip } from '../projections/templates/shared'
 import { fail, ok, type CmdResult } from './shared'
 import {
@@ -266,6 +275,60 @@ function matchedBlock(matches: readonly LexicalSeedMatch[], omitted: number): Bl
   }
 }
 
+/**
+ * What the record itself says bears on a path seed (quieter-layer 2.3): every
+ * decision whose guard covers it or whose prose names it, and every memory
+ * that names it — the candidates an edit notice draws on, uncapped. The
+ * notice tells at most three and no longer counts the rest, so this block is
+ * where the rest is read. Declared relevance, not adjacency (record-index
+ * D2): it renders above the adjacency caveat, and a mention says "names",
+ * never "governs". Retired and until-scoped decisions and replaced memories
+ * are left out, as the notice leaves them out. Guards first, then ruled
+ * mentions, memories, unruled mentions; within each, newest first.
+ */
+function namedBlock(sofarDir: string, result: ReachResult): Block | null {
+  if (result.seed.kind !== 'file') return null
+  try {
+    const index = refreshGuards(sofarDir)
+    const memories = memorySurfacingEnabled()
+    const retire = retireEnabled()
+    const rows = new Map<string, { tier: number; entry: ScopedDecision | ScopedMemory; how: string }>()
+    for (const id of result.seed.ids) {
+      const path = id.slice('file:'.length)
+      for (const { decision: d, guarded } of scopeHitsForSubject(index, 'path', path)) {
+        if (d.until !== undefined || (retire && d.superseded_by !== undefined) || rows.has(d.id)) continue
+        const tier = guarded ? 0 : d.rule !== undefined ? 1 : 3
+        rows.set(d.id, { tier, entry: d, how: guarded ? `guards it (guard: ${d.guard})` : 'names it' })
+      }
+      if (!memories) continue
+      for (const { memory } of memoryHitsForSubject(index, path)) {
+        if (memory.superseded_by !== undefined || rows.has(memory.id)) continue
+        rows.set(memory.id, { tier: 2, entry: memory, how: 'names it (repo memory)' })
+      }
+    }
+    if (rows.size === 0) return null
+    const sorted = [...rows.values()].sort(
+      (a, b) => a.tier - b.tier || (a.entry.ts < b.entry.ts ? 1 : a.entry.ts > b.entry.ts ? -1 : 0) || (a.entry.id < b.entry.id ? -1 : a.entry.id > b.entry.id ? 1 : 0),
+    )
+    return {
+      title: `Guarding or naming it (${sorted.length})`,
+      entries: sorted.map(({ entry, how }) => {
+        const memory = 'text' in entry
+        const handle = memory ? `${entry.initiative} M${entry.ordinal}` : reachDecisionHandle(entry.initiative, entry.ordinal, entry.id)
+        const prose = memory
+          ? entry.text
+          : entry.rule !== undefined
+            ? `rule: "${entry.rule}"`
+            : `chose ${entry.chose}`
+        return { head: `${handle}  ${day(entry.ts)}`, detail: [clip(prose, PROSE), `${how} · event ${entry.id}`] }
+      }),
+      omitted: 0,
+    }
+  } catch {
+    return null
+  }
+}
+
 function seedLine(result: ReachResult): string {
   const { seed } = result
   const scope = result.hops === 1 ? '1 hop' : `${result.hops} hops`
@@ -309,6 +372,15 @@ function renderPlain(rootDir: string, result: ReachResult): string {
   if (result.seed.kind === 'file' && result.seed.ids.length > 1) {
     lines.push(`Paths (${result.seed.ids.length} recorded):`)
     for (const id of result.seed.ids) lines.push(`  ${id.slice('file:'.length)}`)
+    lines.push('')
+  }
+  const named = namedBlock(join(rootDir, '.sofar'), result)
+  if (named !== null) {
+    lines.push(`${named.title}:`)
+    for (const entry of named.entries) {
+      lines.push(`  ${entry.head}`)
+      for (const line of entry.detail) lines.push(`      ${line}`)
+    }
     lines.push('')
   }
   lines.push(`(${caveatFor(result)})`, '')
@@ -360,6 +432,8 @@ function renderStyled(rootDir: string, result: ReachResult, caps: Caps): string 
     for (const id of result.seed.ids) lines.push(`  ${s.dim(sanitizeProse(id.slice('file:'.length)))}`)
     lines.push('')
   }
+  const named = namedBlock(join(rootDir, '.sofar'), result)
+  if (named !== null) lines.push(...styledBlock(named, s, sym))
   lines.push(s.dim(`(${caveatFor(result)})`), '')
 
   const blocks = [...matchedBlocks(result), ...blocksOf(rootDir, result)]

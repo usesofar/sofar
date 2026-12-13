@@ -242,6 +242,44 @@ pub fn fragment_epoch(told: &[String], name: &str) -> Option<String> {
         .find_map(|k| k.strip_prefix(&prefix).map(str::to_owned))
 }
 
+/// `REPEAT_FRAGMENT` (quieter-layer 2.4): the previous prompt's standing-state
+/// lines — conflict, crossed rule, reachable peer, parallel wrap — as 8-hex
+/// sha256 prefixes. A line printed word for word last prompt stays silent.
+pub const REPEAT_FRAGMENT: &str = "repeat";
+
+fn line_digest(line: &str) -> String {
+    let mut hex = crate::sha256::hex_digest(line.as_bytes());
+    hex.truncate(8);
+    hex
+}
+
+/// `unrepeated`: the lines the previous prompt did not print, and the
+/// fragment's new epoch (`None` when there are none). `told` `None` —
+/// `SOFAR_TOLD_LINES=off` — keeps every line.
+#[must_use]
+pub fn unrepeated(told: Option<&[String]>, lines: &[String]) -> (Vec<String>, Option<String>) {
+    let Some(told) = told else {
+        return (lines.to_vec(), None);
+    };
+    let before_epoch = fragment_epoch(told, REPEAT_FRAGMENT).unwrap_or_default();
+    let before: Vec<&str> = before_epoch.split(',').filter(|d| !d.is_empty()).collect();
+    let digests: Vec<String> = lines.iter().map(|l| line_digest(l)).collect();
+    let fresh = lines
+        .iter()
+        .zip(&digests)
+        .filter(|(_, d)| !before.contains(&d.as_str()))
+        .map(|(l, _)| l.clone())
+        .collect();
+    let mut unique: Vec<&str> = Vec::new();
+    for d in &digests {
+        if !unique.contains(&d.as_str()) {
+            unique.push(d);
+        }
+    }
+    let epoch = (!unique.is_empty()).then(|| unique.join(","));
+    (fresh, epoch)
+}
+
 /// `setFragment`: set a state fragment's epoch (`None` forgets it). Silent on
 /// failure: a lost write re-tells.
 pub fn set_fragment(layout: &Layout, session: &str, name: &str, epoch: Option<&str>) {

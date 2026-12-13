@@ -48,6 +48,28 @@ describe('tool contract surface', () => {
     }
   })
 
+  it('every tool states its annotations; only sofar_get_state is read-only (quieter-layer 1.2, D3)', () => {
+    const byName = Object.fromEntries(TOOL_DEFS.map((t) => [t.name, t.annotations]))
+    for (const t of TOOL_DEFS) {
+      expect(Object.keys(t.annotations).sort()).toEqual(['destructiveHint', 'idempotentHint', 'openWorldHint', 'readOnlyHint'])
+      expect(t.annotations.destructiveHint).toBe(false) // append-only: no call removes history
+      expect(t.annotations.openWorldHint).toBe(false) // only this repo's record
+    }
+    expect(TOOL_DEFS.filter((t) => t.annotations.readOnlyHint).map((t) => t.name)).toEqual(['sofar_get_state'])
+    expect(TOOL_DEFS.filter((t) => t.annotations.idempotentHint).map((t) => t.name)).toEqual([
+      'sofar_get_state',
+      'sofar_update_task',
+      'sofar_update_phase',
+      'sofar_update_plan',
+    ])
+    expect(byName.sofar_log_decision!.idempotentHint).toBe(false)
+    // Hosts read annotations for permission and concurrency and never send
+    // them to the model, so they sit outside the 8,750 budget above — but
+    // they ride every tools/list on the wire, so they get their own cap.
+    const wire = TOOL_DEFS.reduce((sum, t) => sum + JSON.stringify({ annotations: t.annotations }).length, 0)
+    expect(wire).toBeLessThanOrEqual(1_000)
+  })
+
   it('isToolName accepts every declared name and rejects others', () => {
     for (const name of TOOL_NAMES) expect(isToolName(name)).toBe(true)
     expect(isToolName('sofar_nuke_log')).toBe(false)

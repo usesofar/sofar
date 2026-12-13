@@ -61,7 +61,7 @@ npm install -g sofar.sh --allow-scripts=sofar.sh
 Keep the `-g`. The `npm i sofar.sh` shown on the npm package page installs
 sofar into the current folder only, so no `sofar` command appears.
 
-Needs Node 18 or newer. `--allow-scripts=sofar.sh` lets sofar's install
+Needs Node 20 or newer. `--allow-scripts=sofar.sh` lets sofar's install
 script put the native core in place; npm 12 skips install scripts without it,
 and every hook then starts node first. npm 10 and 11 run the script anyway.
 On npm 12, `npm config set allow-scripts=sofar.sh --location=user` allows it

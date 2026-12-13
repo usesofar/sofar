@@ -588,7 +588,9 @@ fn engine_changed_line(was: Option<&str>) -> Option<String> {
     ))
 }
 
-/// The push-state fragment and its epoch (r4-fixes A4): branch, HEAD, origin tip.
+/// The push-state fragment and its epoch (r4-fixes A4): branch, whether HEAD
+/// is the origin tip, and that tip. HEAD itself is out (quieter-layer 2.4): a
+/// commit of this session's own re-told a line saying what it had just done.
 pub const PUSH_FRAGMENT: &str = "push";
 /// The debt nudge's fragment (r4-fixes A4).
 pub const DEBT_FRAGMENT: &str = "debt";
@@ -596,9 +598,9 @@ pub const DEBT_FRAGMENT: &str = "debt";
 #[must_use]
 pub fn push_epoch(git: &GitState) -> String {
     format!(
-        "{}@{}:{}",
+        "{}:{}{}",
         git.branch,
-        git.head,
+        if git.synced { "=" } else { ">" },
         git.upstream.as_deref().unwrap_or("-")
     )
 }
@@ -609,16 +611,13 @@ pub fn push_epoch(git: &GitState) -> String {
 fn told_state_lines(
     layout: &Layout,
     session_id: &str,
+    told: Option<&[String]>,
+    mut moved: Vec<(&'static str, Option<String>)>,
     git: Option<&GitState>,
     debt: u64,
 ) -> (Option<String>, bool) {
-    let told_lines = crate::told::told_lines_enabled();
-    let told = if told_lines {
-        crate::told::read_told(layout, session_id)
-    } else {
-        Vec::new()
-    };
-    let mut moved: Vec<(&str, Option<String>)> = Vec::new();
+    let told_lines = told.is_some();
+    let told = told.unwrap_or_default();
     let mut push = None;
     if let (Some(line), Some(g)) = (git_state_line(git), git) {
         if told_lines {
@@ -911,6 +910,10 @@ pub fn handle_user_prompt(root: &Path, input: &str) -> CmdResult {
         };
         return with_session_title(Hook::UserPrompt, result, title.as_deref());
     };
+    // The told set, read once for every told-once line this prompt renders.
+    let told =
+        crate::told::told_lines_enabled().then(|| crate::told::read_told(&layout, session_id));
+    let mut moved: Vec<(&'static str, Option<String>)> = Vec::new();
     let mut lines: Vec<String> = Vec::new();
     let mine = my_file_conflicts(&state, session_id);
     if let Some(line) = file_conflict_line(&mine, session_id) {
@@ -934,7 +937,22 @@ pub fn handle_user_prompt(root: &Path, input: &str) -> CmdResult {
         lines.push(line);
     }
     let crossed = session_guard_violations(&state, session_id, me.ended.as_deref());
-    let mut head: Vec<String> = guard_violation_lines(&crossed, root, &state.decisions);
+    let guards = guard_violation_lines(&crossed, root, &state.decisions);
+    let wrap = parallel_wrap_line(&state, session_id);
+    // Standing state, told when it changes (quieter-layer 2.4).
+    let standing: Vec<String> = guards
+        .iter()
+        .chain(&lines)
+        .chain(wrap.iter())
+        .cloned()
+        .collect();
+    let (fresh, epoch) = crate::told::unrepeated(told.as_deref(), &standing);
+    if let Some(told) = &told
+        && epoch != crate::told::fragment_epoch(told, crate::told::REPEAT_FRAGMENT)
+    {
+        moved.push((crate::told::REPEAT_FRAGMENT, epoch));
+    }
+    let mut head: Vec<String> = guards.into_iter().filter(|l| fresh.contains(l)).collect();
     if let Some(cue) = cue
         && lessons_enabled()
     {
@@ -942,9 +960,9 @@ pub fn handle_user_prompt(root: &Path, input: &str) -> CmdResult {
             &layout, &state, &slug, session_id, cue,
         )));
     }
-    head.extend(lines);
+    head.extend(lines.into_iter().filter(|l| fresh.contains(l)));
     let mut lines = head;
-    if let Some(wrap) = parallel_wrap_line(&state, session_id) {
+    if let Some(wrap) = wrap.filter(|l| fresh.contains(l)) {
         lines.push(wrap);
     }
     // News too, of the run driving this initiative (drive-visibility 3.2).
@@ -972,7 +990,14 @@ pub fn handle_user_prompt(root: &Path, input: &str) -> CmdResult {
     } else {
         session_debt(&state, me)
     };
-    let (push, nudge) = told_state_lines(&layout, session_id, git.as_ref(), debt);
+    let (push, nudge) = told_state_lines(
+        &layout,
+        session_id,
+        told.as_deref(),
+        moved,
+        git.as_ref(),
+        debt,
+    );
     lines.extend(push);
     if nudge {
         lines.push(format!(

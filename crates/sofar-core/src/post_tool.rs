@@ -508,8 +508,9 @@ fn order_notices<'a>(
     ordered
 }
 
-/// `overflowLine`: the one line for what did not render.
-fn overflow_line(dropped: &[ScopeNotice<'_>]) -> Option<String> {
+/// `overflowReserve` (quieter-layer 2.3): the count line, no longer printed;
+/// its length stays reserved in the budget, so a notice tells the same lines.
+fn overflow_reserve(dropped: &[ScopeNotice<'_>]) -> Option<String> {
     let first = dropped.first()?;
     let mut wheres: Vec<&str> = Vec::new();
     for n in dropped {
@@ -699,11 +700,13 @@ fn scope_notice_with(
         .take(SCOPE_DECISIONS_MAX)
         .map(|n| scope_notice_line(n, slug))
         .collect();
-    // The budget counts the overflow line too. A decision that does not fit
-    // joins the count rather than being cut, and the first line always
-    // renders whole: a rule is never clipped (drift-hardening D2).
+    // A decision that does not fit the budget is left untold rather than cut,
+    // and the first line always renders whole: a rule is never clipped
+    // (drift-hardening D2). The untold are not counted on a line of their own
+    // (quieter-layer 2.3), but that line's length stays reserved, so a notice
+    // tells the lines it told before; `sofar find <path>` lists the rest.
     let length_of = |k: usize| -> usize {
-        let over = overflow_line(&ordered[k..]).map_or(0, |l| utf16_len(&l));
+        let over = overflow_reserve(&ordered[k..]).map_or(0, |l| utf16_len(&l));
         rendered[..k]
             .iter()
             .map(|l| utf16_len(l) + 1)
@@ -714,7 +717,6 @@ fn scope_notice_with(
     while kept > 1 && length_of(kept) > SCOPE_NOTICE_BUDGET {
         kept -= 1;
     }
-    let over = overflow_line(&ordered[kept..]);
     if fragments {
         for n in &ordered[..kept] {
             if n.domain == GuardDomain::Path {
@@ -724,7 +726,6 @@ fn scope_notice_with(
         }
     }
     let mut lines: Vec<String> = rendered[..kept].to_vec();
-    lines.extend(over);
     // A rule this call already gave in full, or a bound line earlier this
     // session, is named by its handle alone.
     let given: Vec<&str> = ordered[..kept]

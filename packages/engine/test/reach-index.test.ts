@@ -622,6 +622,24 @@ describe('3.4 `sofar find` — offered, never asserted', () => {
     expect(out.stdout).not.toMatch(/about this file|applies to|you must/i)
   })
 
+  it('lists every decision that guards or names a path, uncapped (quieter-layer 2.3)', () => {
+    // What an edit notice leaves untold past its cap is one `sofar find` away,
+    // whole: the guard by its glob, the mention by its rule.
+    const { root, sofar } = repo()
+    start(sofar, 'alpha', 'A')
+    touch(sofar, 'alpha', 'A', 'src/a.ts')
+    decide(sofar, 'alpha', 'A', { chose: 'one', rule: 'Guard the tree.', guard: 'path:src/**' })
+    for (const n of [2, 3, 4]) decide(sofar, 'alpha', 'A', { chose: `split src/a.ts, take ${n}` })
+
+    const out = runFind(root, 'src/a.ts', {}, { color: false, unicode: false, animate: false }).stdout
+    expect(out).toContain('Guarding or naming it (4):')
+    expect(out).toContain('guards it (guard: path:src/**)')
+    expect(out).toContain('rule: "Guard the tree."')
+    for (const n of [2, 3, 4]) expect(out).toContain(`chose split src/a.ts, take ${n}`)
+    // Not for a text seed.
+    expect(runFind(root, 'indexed', {}, { color: false, unicode: false, animate: false }).stdout).not.toContain('Guarding or naming it')
+  })
+
   it('names the seed vocabulary when nothing denotes the query', () => {
     const { root, sofar } = repo()
     start(sofar, 'alpha', 'A')

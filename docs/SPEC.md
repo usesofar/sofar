@@ -1115,14 +1115,15 @@ exists, and a judged relevance is not a mention, so its wording belongs to the
 task that first writes those rows.
 
 A call surfaces at most 3 decisions and memories across all its subjects,
-each once. The rest become ONE line: `sofar: …and N more decision(s) on
-<first dropped subject> (in <initiatives>) — sofar find <subject>`. When
-memories were dropped too, the count reads `N more decision(s) and M more
-memories` (`1 more memory`), and with only memories dropped, `M more
-memories`.
+each once. The rest are left untold, with no line counting them
+(quieter-layer 2.3): across 6 sessions on this repo that line was 23.7 KB,
+and the reach it pointed at is whole in `sofar find <path>`, whose
+`Guarding or naming it` block lists every decision and memory that guards or
+names the path, uncapped. A dropped `cmd:` guard stays in its record's
+decisions.md, `guard:` field and all.
 
-**Told once.** Each (session, decision, subject) is told once, overflow
-included.
+**Told once.** Each (session, decision, subject) is told once, the untold
+included: a path decision past the cap is marked told and not raised later.
 - The told set is `.sofar/.index/told/<session>.json`. It is derived and
   disposable: a lost or corrupt file re-tells, never silences, and concurrent
   hooks can lose an entry the same way.
@@ -1161,9 +1162,11 @@ Only a guard says "governed by" (record-index D2). A mention states that the
 decision names the file, never that it governs it.
 
 **Budget.**
-- At most 1,500 chars per call, the overflow line included. Rules are never
-  clipped: a decision that does not fit joins the overflow count instead, and
-  only a first line that alone exceeds the budget can pass it.
+- At most 1,500 chars per call, the length of the line that would count the
+  untold still reserved: it is no longer printed (quieter-layer 2.3), and a
+  notice tells exactly the lines it told when it was. Rules are never clipped:
+  a decision that does not fit is left untold instead, and only a first line
+  that alone exceeds the budget can pass it.
 - The p50 of a Read hook on this repo stays within +5 ms of a no-op Read
   before 2.1. Measured 2026-09-22 on the fast path, 40 runs each: 32.8 → 35.5
   ms on a file three guards and three mentions reach, 32.3 → 34.4 ms on one
@@ -1232,8 +1235,15 @@ The session's told set (core/told, in the derived index) holds:
   SEEDED at SessionStart with every `- [D<n>…]` / `- [M<n>]` line of the
   block it rendered, and added by the recall block and by every notice;
 - `!<event id>` — an entry a notice told at the point of use;
-- `push=<branch>@<head>:<origin tip or ->` — the push state, seeded from the
-  block's Git line;
+- `push=<branch>:<=|>><origin tip or ->` — the push state, seeded from the
+  block's Git line: `=` when HEAD is the origin tip, `>` when it is not. HEAD
+  itself is not in the epoch (quieter-layer 2.4): a commit of the session's
+  own moved it and re-told, on the next prompt, a line saying what the session
+  had just done. A push, a fetch that moves the tip, or a branch switch still
+  tells it;
+- `repeat=<h8>,<h8>…` — the previous prompt's standing-state lines (crossed
+  rules, the file and cross-initiative conflict lines, the reachable peer, the
+  parallel wrap), each as the first 8 hex of its sha256;
 - `debt=<band>` — the debt nudge's band (5–9 → 5, 10–19 → 10, 20–39 → 20, …);
 - `batch=1` — this session's PostToolBatch has run (below).
 SessionStart `compact` / `clear` deletes the set, so every epoch re-arms.
@@ -1249,6 +1259,14 @@ RULES, while `SOFAR_TOLD_LINES` is not `off`:
 - The prompt hook's push line renders only when the push epoch moved; the debt
   nudge only when the band differs from the one told, and a debt under the
   floor forgets the band.
+- A standing-state line renders only when the previous prompt did not print it
+  word for word (quieter-layer 2.4): it is told when its condition starts or
+  its words change, and again once it has cleared for a prompt and returns.
+  The context that heard it still holds it: compaction and /clear delete the
+  set, so a line is told again there, and `sofar status` keeps the file
+  conflicts and the Git line. Deferred asks, the engine line,
+  the landed notice, the drive lines, recall, the work map and the paged
+  clauses keep their own once rules and are not filtered.
 - RECALL: at most 8 entries in 2,500 chars, none with `@`, each ONE line clipped
   to 280 — `- [D<n>·xxxx] rule: "<rule>"`, else `- [D<n>·xxxx] chose
   <chose>`, else `- [M<n>] memory: <text>` — and each adds `@`.
@@ -3977,7 +3995,8 @@ turns both off.
   renders as `[<handle>]`, and so does every rule past 3,000 chars of rule
   text). The read notice still names at most three guards and tells each
   (decision, path) once, so before this an edit after a read said nothing:
-  round 4's rep-1 S18 was told D1 and D2 and "…and 7 more", never D7.
+  round 4's rep-1 S18 was told D1 and D2 and "…and 7 more", never D7 (the
+  count line itself is gone since quieter-layer 2.3).
   Keys `#bound <path>` and `<id> #bound` in the told set.
 - END: a Cursor sessionEnd runs Stop's test gate for the session (as Stop
   would, edits and outcomes known), written back or not, and when it asks
@@ -6414,6 +6433,15 @@ sofar_start_session.`
   commands. The MCP surface is the nine tools above — TOOL_NAMES — and
   every tool definition together is ≤8,000 chars serialized (name,
   description, inputSchema), pinned by test.
+  Annotations (quieter-layer 1.2, quieter-layer D3): every tool states all four
+  MCP hints. Only sofar_get_state is `readOnlyHint`; every write is
+  `destructiveHint: false` (append-only: no call removes recorded history);
+  `idempotentHint` holds for the setters sofar_update_task, sofar_update_phase
+  and sofar_update_plan, and not for the calls that add an entry; every tool is
+  `openWorldHint: false`. Hosts read annotations for permission and
+  concurrency, never for the model, so they sit outside the char budget above
+  under their own ≤1,000-char cap. tools/list returns the tools in TOOL_NAMES
+  order on every call and in both protocol eras.
 Every tool = validate payload → append event → regenerate projections →
 return. No tool mutates state except via an event (sofar_get_state is a read
 and appends nothing).
@@ -6430,6 +6458,18 @@ Transport only — tool definitions, results, and typed errors are
 parity-locked stdio vs HTTP by test. Daemon absent → the HTTP connection
 is refused immediately (never a hang); the documented fallback is to
 start `sofar serve` or keep the stdio registration.
+Protocol revisions (quieter-layer 1.1, quieter-layer D1): the server is built on
+`@modelcontextprotocol/server` v2. Over stdio it serves BOTH eras from one
+connection's opening message: an `initialize` (2025-11-25 and earlier —
+Claude Code, Codex and Cursor today) pins a 2025-era instance; a
+`server/discover` or a request carrying the 2026-07-28 `_meta` envelope pins
+a 2026-07-28 instance; a client that probes with `server/discover` and then
+falls back to `initialize` is served the 2025 era. Every instance on one
+connection shares one ToolContext and active-session pin. Tool definitions,
+results, typed errors and instructions are byte-identical across eras. The
+`/mcp` daemon endpoint stays session-based 2025-era Streamable HTTP: the
+2026-07-28 HTTP binding has no sessions, and the per-session pin above
+depends on one.
 Write tools (update_task, log_decision, add_note, update_plan) with
 `initiative` omitted resolve to the ACTIVE session's pinned initiative when
 one exists (task 12.1, BD58) — the pin is set by start_session, so a
@@ -8330,7 +8370,17 @@ deletes it with the worktree's gitdir.
   work; a text seed carries a WEAKER caveat still, because the record can prove
   only that the words are there, never that they answer the question. An
   expansion that hits the visit ceiling says so rather than presenting a partial
-  answer as whole.
+  answer as whole. A path seed adds, before the caveat, `Guarding or naming it
+  (<n>):` (quieter-layer 2.3): every in-scope decision whose guard covers a
+  recorded path or whose prose names it, and every unreplaced memory naming it
+  (with `SOFAR_SURFACE_MEMORIES` on), uncapped — exactly the candidates an
+  edit notice caps at 3. Guards, ruled mentions, memories, unruled mentions;
+  newest first within each. Each is `  <handle>  <YYYY-MM-DD>`, then the rule
+  (`rule: "<rule>"`), else `chose <chose>`, else the memory text, clipped to
+  the prose width, then `guards it (guard: <globs>)`, `names it` or `names it
+  (repo memory)` and `· event <id>`. Superseded decisions are out unless
+  `SOFAR_RETIRE=off`; until-scoped ones are never in. Both engines, byte for
+  byte (conformance `repo.find`).
 - `sofar find <seed> --compose [--budget <chars>] [--since <event id|ISO>]
   [--hops <n>] [--initiative <slug>]` — the answer packet (linked-context 7.1):
   the same seed ladder and traversal as `sofar find`, flattened into one
@@ -11015,7 +11065,7 @@ stay the underlying derivation's, and exit codes are styling-independent.
   engines, byte for byte (conformance `syn.cursor-debt`). A Cursor
   postToolUse edit of a path two or more rules guard adds the bound line
   naming every one, each rule's words once per session, once per path, also
-  after a read whose notice folded some into "…and N more"; Claude Code and
+  after a read whose notice left some untold past its cap; Claude Code and
   `SOFAR_CURSOR_DEBT=off` get the notice alone. A Cursor sessionEnd for a
   session whose rule-bound edit has no covering pass after it appends one
   `note_added` with the gate's lines, written back or not, never twice; a
@@ -11111,10 +11161,10 @@ stay the underlying derivation's, and exit codes are styling-independent.
   unless `SOFAR_RETIRE=off`, a rule-less superseder leaves a rule standing, an
   until-scoped decision is never a candidate, and a superseded guard is silent
   at the edit too. Guards lead ruled mentions, which lead unruled ones; within
-  a tier the deeper tail, then the newest. At most 3 decisions and one
-  overflow line naming the initiatives and `sofar find <path>`, all within
-  1,500 chars. A second read of the same file in a session is silent, overflow
-  included; a read then an edit tells once; another path or another session is
+  a tier the deeper tail, then the newest. At most 3 decisions, within 1,500
+  chars, and no line counting the rest; `sofar find <path>` lists them all
+  under `Guarding or naming it` (quieter-layer 2.3). A second read of the same
+  file in a session is silent, the untold included; a read then an edit tells once; another path or another session is
   told again; SessionStart `compact` and a lost told set re-tell; a hook with
   no session keeps no set. Bash operands that name a regular file are read,
   while a missing file and a heredoc body are not; `.sofar/` paths are never
