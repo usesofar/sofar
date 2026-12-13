@@ -1162,9 +1162,11 @@ Only a guard says "governed by" (record-index D2). A mention states that the
 decision names the file, never that it governs it.
 
 **Budget.**
-- At most 1,500 chars per call. Rules are never clipped: a decision that does
-  not fit is left untold instead, and only a first line that alone exceeds the
-  budget can pass it.
+- At most 1,500 chars per call, the length of the line that would count the
+  untold still reserved: it is no longer printed (quieter-layer 2.3), and a
+  notice tells exactly the lines it told when it was. Rules are never clipped:
+  a decision that does not fit is left untold instead, and only a first line
+  that alone exceeds the budget can pass it.
 - The p50 of a Read hook on this repo stays within +5 ms of a no-op Read
   before 2.1. Measured 2026-09-22 on the fast path, 40 runs each: 32.8 → 35.5
   ms on a file three guards and three mentions reach, 32.3 → 34.4 ms on one

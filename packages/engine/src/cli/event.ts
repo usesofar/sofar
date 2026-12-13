@@ -2938,8 +2938,13 @@ function scopeNotice(
     // (drift-hardening D2). What is left untold is not counted on a line of
     // its own (quieter-layer 2.3): `sofar find <path>` lists every decision
     // and memory that guards or names the path, uncapped.
+    // The count line's length stays reserved: a notice tells the lines it told
+    // before the line went, never more (quieter-layer 2.3).
     let kept = rendered.length
-    const lengthOf = (k: number): number => rendered.slice(0, k).reduce((sum, line) => sum + line.length + 1, 0)
+    const lengthOf = (k: number): number => {
+      const over = overflowReserve(ordered.slice(k))
+      return rendered.slice(0, k).reduce((sum, line) => sum + line.length + 1, 0) + (over === null ? 0 : over.length)
+    }
     while (kept > 1 && lengthOf(kept) > SCOPE_NOTICE_BUDGET) kept -= 1
     const lines = rendered.slice(0, kept)
     if (fragments) {
@@ -2968,6 +2973,27 @@ function scopeNotice(
   } catch {
     return []
   }
+}
+
+/**
+ * The line that once counted what did not render (r4-fixes), or null when
+ * everything did. It is no longer printed (quieter-layer 2.3), but its length
+ * stays reserved in the budget, so a notice tells the same lines it did.
+ */
+function overflowReserve(dropped: readonly ScopeNotice[]): string | null {
+  if (dropped.length === 0) return null
+  const first = dropped[0]!
+  const where = [...new Set(dropped.map((n) => noticeEntry(n).initiative))].join(', ')
+  // Not a pointer at `sofar doctor`: doctor audits ONE initiative, and the
+  // decisions dropped here may live in several.
+  const pointer = first.domain === 'path' ? `sofar find ${first.rendered}` : 'read their decisions.md'
+  const memories = dropped.filter((n) => n.memory !== undefined).length
+  const decisions = dropped.length - memories
+  const what = [
+    ...(decisions > 0 ? [`${decisions} more decision(s)`] : []),
+    ...(memories > 0 ? [`${memories} more ${memories === 1 ? 'memory' : 'memories'}`] : []),
+  ].join(' and ')
+  return `sofar: …and ${what} on ${first.rendered} (in ${where}) — ${pointer}.`
 }
 
 /**

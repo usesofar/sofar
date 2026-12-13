@@ -320,6 +320,12 @@ impl<'a> Entry<'a> {
             Entry::Memory(m) => &m.id,
         }
     }
+    fn initiative(self) -> &'a str {
+        match self {
+            Entry::Decision(d) => &d.initiative,
+            Entry::Memory(m) => &m.initiative,
+        }
+    }
     fn ts(self) -> &'a str {
         match self {
             Entry::Decision(d) => &d.ts,
@@ -502,6 +508,44 @@ fn order_notices<'a>(
     ordered
 }
 
+/// `overflowReserve` (quieter-layer 2.3): the count line, no longer printed;
+/// its length stays reserved in the budget, so a notice tells the same lines.
+fn overflow_reserve(dropped: &[ScopeNotice<'_>]) -> Option<String> {
+    let first = dropped.first()?;
+    let mut wheres: Vec<&str> = Vec::new();
+    for n in dropped {
+        if !wheres.contains(&n.entry.initiative()) {
+            wheres.push(n.entry.initiative());
+        }
+    }
+    let pointer = if first.domain == GuardDomain::Path {
+        format!("sofar find {}", first.rendered)
+    } else {
+        "read their decisions.md".to_owned()
+    };
+    let memories = dropped
+        .iter()
+        .filter(|n| matches!(n.entry, Entry::Memory(_)))
+        .count();
+    let decisions = dropped.len() - memories;
+    let mut what: Vec<String> = Vec::new();
+    if decisions > 0 {
+        what.push(format!("{decisions} more decision(s)"));
+    }
+    if memories > 0 {
+        what.push(format!(
+            "{memories} more {}",
+            if memories == 1 { "memory" } else { "memories" }
+        ));
+    }
+    Some(format!(
+        "sofar: …and {} on {} (in {}) — {pointer}.",
+        what.join(" and "),
+        first.rendered,
+        wheres.join(", ")
+    ))
+}
+
 /// `storedRelevance` (typed-judge D10): rows for the paths these notices
 /// name, read only when some tier has two notices to order.
 fn stored_relevance(
@@ -659,12 +703,15 @@ fn scope_notice_with(
     // A decision that does not fit the budget is left untold rather than cut,
     // and the first line always renders whole: a rule is never clipped
     // (drift-hardening D2). The untold are not counted on a line of their own
-    // (quieter-layer 2.3): `sofar find <path>` lists them all.
+    // (quieter-layer 2.3), but that line's length stays reserved, so a notice
+    // tells the lines it told before; `sofar find <path>` lists the rest.
     let length_of = |k: usize| -> usize {
+        let over = overflow_reserve(&ordered[k..]).map_or(0, |l| utf16_len(&l));
         rendered[..k]
             .iter()
             .map(|l| utf16_len(l) + 1)
             .sum::<usize>()
+            + over
     };
     let mut kept = rendered.len();
     while kept > 1 && length_of(kept) > SCOPE_NOTICE_BUDGET {
