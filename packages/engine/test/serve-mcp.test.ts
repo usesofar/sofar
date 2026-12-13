@@ -2,6 +2,7 @@ import { Client } from '@modelcontextprotocol/client'
 import { getDefaultEnvironment, StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { buildSync } from 'esbuild'
+import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -40,7 +41,7 @@ beforeAll(() => {
     bundle: true,
     platform: 'node',
     format: 'esm',
-    target: 'node18',
+    target: 'node20',
     outfile: bundle,
     banner: {
       js: 'import { createRequire as __cr } from "node:module"; const require = __cr(import.meta.url);',
@@ -260,5 +261,105 @@ describe('MCP over HTTP on the serve daemon (speed T3)', () => {
       client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${freePort}/mcp`))),
     ).rejects.toThrow()
     expect(performance.now() - startedAt).toBeLessThan(2_000)
+  })
+})
+
+/**
+ * quieter-layer 1.1 — one spawned `sofar mcp`, raw JSON-RPC lines, so the
+ * wire is pinned whatever era a client library defaults to. Each run is a
+ * fresh process: the opening message picks the era for the connection.
+ */
+async function rawStdio(root: string, messages: Array<Record<string, unknown>>): Promise<Map<number, Record<string, unknown>>> {
+  const child = spawn(process.execPath, [bundle, 'mcp', '--root', root], {
+    stdio: ['pipe', 'pipe', 'ignore'],
+    env: { ...process.env, CLAUDE_CODE_SESSION_ID: '' },
+  })
+  const wanted = messages.filter((m) => m.id !== undefined).length
+  const replies = new Map<number, Record<string, unknown>>()
+  let buf = ''
+  const done = new Promise<void>((resolveDone, rejectDone) => {
+    const timer = setTimeout(() => rejectDone(new Error(`only ${replies.size}/${wanted} replies`)), 15_000)
+    child.stdout.on('data', (chunk: Buffer) => {
+      buf += chunk.toString('utf8')
+      let nl: number
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, nl)
+        buf = buf.slice(nl + 1)
+        if (line.trim() === '') continue
+        const msg = JSON.parse(line) as Record<string, unknown>
+        if (typeof msg.id === 'number') replies.set(msg.id, msg)
+        if (replies.size === wanted) {
+          clearTimeout(timer)
+          resolveDone()
+        }
+      }
+    })
+  })
+  // One message at a time, each after the previous reply, as a client sends them.
+  for (const m of messages) {
+    const before = replies.size
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`)
+    if (m.id !== undefined) {
+      while (replies.size === before) await new Promise((r) => setTimeout(r, 5))
+    }
+  }
+  await done
+  child.stdin.end()
+  child.kill()
+  return replies
+}
+
+const MODERN_META = {
+  'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+  'io.modelcontextprotocol/clientCapabilities': {},
+  'io.modelcontextprotocol/clientInfo': { name: 'era-probe', version: '0.0.0' },
+}
+const INITIALIZE = {
+  id: 1,
+  method: 'initialize',
+  params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'era-probe', version: '0.0.0' } },
+}
+
+describe('protocol eras over stdio (quieter-layer 1.1)', () => {
+  it('2025-11-25 initialize, 2026-07-28 server/discover, and discover→initialize fallback serve one tool surface', async () => {
+    const root = fx().root
+    type Tools = { tools: Array<{ name: string }> }
+    type Init = { protocolVersion: string; instructions: string }
+
+    const legacy = await rawStdio(root, [
+      INITIALIZE,
+      { method: 'notifications/initialized' },
+      { id: 2, method: 'tools/list' },
+      { id: 3, method: 'tools/call', params: { name: 'sofar_get_state', arguments: {} } },
+    ])
+    const init = legacy.get(1)!.result as Init
+    expect(init.protocolVersion).toBe('2025-11-25')
+    expect(init.instructions.length).toBeGreaterThan(0)
+    expect(init.instructions.length).toBeLessThanOrEqual(4096) // Claude Code truncates past this
+    const legacyTools = legacy.get(2)!.result as Tools
+    expect((legacy.get(3)!.result as { isError?: boolean }).isError).not.toBe(true)
+
+    const modern = await rawStdio(root, [
+      { id: 1, method: 'server/discover', params: { _meta: MODERN_META } },
+      { id: 2, method: 'tools/list', params: { _meta: MODERN_META } },
+      { id: 3, method: 'tools/call', params: { name: 'sofar_get_state', arguments: {}, _meta: MODERN_META } },
+    ])
+    const discover = modern.get(1)!.result as { supportedVersions: string[]; instructions: string }
+    expect(discover.supportedVersions).toContain('2026-07-28')
+    expect(discover.instructions).toBe(init.instructions)
+    const modernTools = modern.get(2)!.result as Tools & { resultType: string }
+    expect(modernTools.resultType).toBe('complete')
+    expect(modernTools.tools).toEqual(legacyTools.tools)
+    expect((modern.get(3)!.result as { isError?: boolean }).isError).not.toBe(true)
+
+    // A client that probes the new revision, then falls back (2025-only server behaviour it expects).
+    const fallback = await rawStdio(root, [
+      { id: 9, method: 'server/discover', params: { _meta: MODERN_META } },
+      INITIALIZE,
+      { method: 'notifications/initialized' },
+      { id: 2, method: 'tools/list' },
+    ])
+    expect((fallback.get(1)!.result as Init).protocolVersion).toBe('2025-11-25')
+    expect((fallback.get(2)!.result as Tools).tools).toEqual(legacyTools.tools)
   })
 })
