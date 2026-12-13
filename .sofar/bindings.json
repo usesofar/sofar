@@ -2,5 +2,10 @@
   "rust-core": "rust-core",
   "r1-fixes": "r1-fixes",
   "wave-a": "memory-lead",
-  "wave-b": "memory-lead"
+  "wave-b": "memory-lead",
+  "quieter-layer": "quieter-layer",
+  "ql-mcp": "quieter-layer",
+  "ql-digest": "quieter-layer",
+  "ql-lines": "quieter-layer",
+  "ql-doctor": "quieter-layer"
 }
