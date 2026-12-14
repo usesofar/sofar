@@ -22,4 +22,4 @@ Progress: 8/8 tasks done (100%)
 
 - [x] 3.1 Merge the lanes, A/B against 0.42.0 on a real transcript, release 0.43.0
 
-Next action: Merge ql-digest back into quieter-layer
+Next action: None here: invisible-layer and quieter-layer are both closed.
