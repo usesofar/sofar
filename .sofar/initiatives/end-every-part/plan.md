@@ -4,13 +4,12 @@
 
 Goal: A session that wrote to several records ends in all of them with one write-back, so sofar doctor never reports a finished session as torn and live.
 
-Progress: 0/3 tasks done (0%)
+Progress: 2/3 tasks done (66%)
 
-## Fix [pending] — 0/2 done
-
-- [ ] 1.1 Write-back ends the session in every record it is still open in (MCP and Stop-derived paths, both engines where they file)
-- [ ] 1.2 Tests: a session registered in 3 records ends clean; doctor reports no split FAIL
+## Fix [done] — 2/2 done — its tasks in phases/P1.md
 
 ## Release [pending] — 0/1 done
 
 - [ ] 2.1 Merge to main and release 0.43.2
+
+Next action: Orchestrator merges end-every-part, then 2.1 release 0.43.2

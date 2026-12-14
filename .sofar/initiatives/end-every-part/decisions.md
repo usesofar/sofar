@@ -2,4 +2,6 @@
 
 # Decisions: end-every-part
 
-(no decisions logged yet)
+One line per decision, in log order. Its full text — chose, over, because, the operator's words — is in decisions/D<n>.md, or `sofar show D<n>`.
+
+- D1·xd7n 2026-12-14 — chose Close the session in each other open record with a mechanical session_closed {r…
