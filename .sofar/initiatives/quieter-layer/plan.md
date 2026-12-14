@@ -6,7 +6,7 @@ Goal: Make sofar quieter still without losing what it catches: a task-scoped ses
 
 Brief: the operator's words, 95 chars, verbatim in brief.md; `sofar show brief¶<k>` prints one paragraph.
 
-Progress: 7/8 tasks done (87%)
+Progress: 8/8 tasks done (100%)
 
 ## MCP upgrade [done] — 2/2 done — its tasks in phases/P1.md
 
@@ -18,8 +18,8 @@ Progress: 7/8 tasks done (87%)
 - [x] 2.4 The UserPromptSubmit status line only when something changed since the last prompt; both engines
 - [x] 2.5 sofar doctor warns when another Node install on the machine holds an older global sofar.sh
 
-## Release [pending] — 0/1 done
+## Release [pending] — 1/1 done
 
-- [ ] 3.1 Merge the lanes, A/B against 0.42.0 on a real transcript, release 0.43.0
+- [x] 3.1 Merge the lanes, A/B against 0.42.0 on a real transcript, release 0.43.0
 
 Next action: Merge ql-digest back into quieter-layer
