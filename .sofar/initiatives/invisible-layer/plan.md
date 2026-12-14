@@ -8,4 +8,4 @@ Progress: 6/6 tasks done (100%)
 
 ## Invisible layer [done] — 6/6 done — its tasks in phases/P1.md
 
-Next action: Operator picks which proposals to build. Open a new initiative (`sofar new quieter-layer`) before any code.
+Next action: None from this session.
