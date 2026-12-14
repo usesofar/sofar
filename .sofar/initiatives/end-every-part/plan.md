@@ -4,12 +4,12 @@
 
 Goal: A session that wrote to several records ends in all of them with one write-back, so sofar doctor never reports a finished session as torn and live.
 
-Progress: 2/3 tasks done (66%)
+Progress: 3/3 tasks done (100%)
 
 ## Fix [done] — 2/2 done — its tasks in phases/P1.md
 
-## Release [pending] — 0/1 done
+## Release [pending] — 1/1 done
 
-- [ ] 2.1 Merge to main and release 0.43.2
+- [x] 2.1 Merge to main and release 0.43.2
 
 Next action: Orchestrator merges end-every-part, then 2.1 release 0.43.2
