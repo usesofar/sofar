@@ -12,4 +12,4 @@ Progress: 3/3 tasks done (100%)
 
 - [x] 2.1 Merge to main and release 0.43.2
 
-Next action: Orchestrator merges end-every-part, then 2.1 release 0.43.2
+Next action: when I say it's ready, run `! cd /Users/jins/IO/sofar && node packaging/npm/stage-approve.mjs 0.43.2`.
