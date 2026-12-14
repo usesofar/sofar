@@ -10,7 +10,8 @@ import { foreignDecisions } from '../core/index-tier1'
 import { resolvePeers } from '../core/peers'
 import { silentReversal } from '../core/reversal'
 import { ruleFidelityWarning } from '../core/rule-fidelity'
-import { homeInitiative, ToolError, type ToolContext } from './context'
+import { homeInitiative, registeredIn, ToolError, type ToolContext } from './context'
+import { initiativeSlugs } from '../core/listing'
 import { bindNudge, fitQuote, quoteFitWarning } from './decision-fit'
 import { planPhaseAdd, resolvePhaseOrThrow } from './update-phase'
 import { becauseCapWarning, capBecause, writebackMode } from '../core/inline-block'
@@ -66,6 +67,11 @@ export interface EndSessionResult extends ToolOkResult {
   not_filed?: string[]
   /** Overlapping sessions whose next_action differs from the one just written. */
   parallel_writebacks?: ParallelWritebackPeer[]
+  /**
+   * The other records this session was still open in, now closed with a
+   * session_closed naming this home (end-every-part 1.1). Omitted when none.
+   */
+  closed_elsewhere?: string[]
   /** The branch binding this write-back moved. Omitted when nothing moved. */
   rebound?: BranchRebound
   /** How many `tasks` entries were filed ahead of the write-back; present iff `tasks` was passed. */
@@ -691,6 +697,33 @@ function resolveWriteBackHome(ctx: ToolContext, sessionId: string): string {
 }
 
 /**
+ * End the session in every OTHER record it is registered and still open in
+ * (end-every-part 1.1, D1). A session that worked across records registered in
+ * each, and its write-back lands only in the home; the rest stayed open, so
+ * doctor graded the finished session a live split. Each gets a mechanical
+ * session_closed naming the home — never a second session_ended, which would
+ * overwrite that record's next action with bookkeeping. Never re-homes, never
+ * moves a binding, never touches a record where the session already ended.
+ * Best-effort per record (BD22): one that cannot take the append is skipped.
+ */
+function closeElsewhere(ctx: ToolContext, home: string, sessionId: string): string[] {
+  const closed: string[] = []
+  for (const other of initiativeSlugs(ctx.sofarDir)) {
+    if (other === home) continue
+    try {
+      if (!registeredIn(ctx.sofarDir, other, sessionId)) continue
+      const session = ctx.foldState(other).sessions.find((s) => s.id === sessionId)
+      if (session === undefined || session.ended !== undefined) continue
+      ctx.appendAndProject(other, 'session_closed', { reason: `wrote back in ${home}` }, { session: sessionId })
+      closed.push(other)
+    } catch {
+      // A record that cannot be read or appended to stays as it was.
+    }
+  }
+  return closed
+}
+
+/**
  * sofar_end_session — appends session_ended (the write-back). The
  * session_id from args wins over the active session (BD15); if it names the
  * active session, that session's initiative is used (the SPEC signature has
@@ -779,6 +812,7 @@ export function endSessionFiled(
     summary: args.summary,
     next_action: args.next_action,
   })
+  const closedElsewhere = closeElsewhere(ctx, slug, sessionId)
   // Reach catches up here, persisted, once per session (linked-context 8.2,
   // D26): a find reads the rest lazily, and no hook ever refreshes it.
   options.refreshReach?.(ctx.sofarDir)
@@ -833,7 +867,10 @@ export function endSessionFiled(
     ...(batch.warnings.length > 0 ? { warnings: batch.warnings } : {}),
   }
   const rebound = rebindBranch(ctx, slug, state, sessionId)
-  const bound = rebound === undefined ? {} : { rebound }
+  const bound = {
+    ...(closedElsewhere.length > 0 ? { closed_elsewhere: closedElsewhere } : {}),
+    ...(rebound === undefined ? {} : { rebound }),
+  }
 
   const parallel = overlappingWritebacks(state, sessionId)
   if (parallel.length === 0) return { result: { ok: true, event_id: event.id, ...applied, ...bound }, batch, after: state, sessionId }

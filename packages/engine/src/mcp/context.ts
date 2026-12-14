@@ -152,6 +152,14 @@ function registeredAt(sofarDir: string, slug: string, logPath: string, sessionId
 }
 
 /**
+ * Whether `slug`'s log registered `sessionId` (session_started), read through
+ * the same per-log cache the home scan uses (end-every-part 1.1).
+ */
+export function registeredIn(sofarDir: string, slug: string, sessionId: string): boolean {
+  return registeredAt(sofarDir, slug, join(sofarDir, 'initiatives', slug, 'events.jsonl'), sessionId) !== null
+}
+
+/**
  * True when this log MAY hold an event newer than `ts`.
  *
  * mtime is a sound upper bound on the timestamps a log contains: an event's ts

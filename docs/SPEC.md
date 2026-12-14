@@ -267,7 +267,12 @@ binding-follows-session D5; continues? — the parent session id a lineage
 carrier traced this NEW id to, on its first registration only, in the
 parent's home; r4-fixes A10, R11 (a); the fold ignores it) · session_ended (summary, next_action) ·
 session_closed (reason — mechanical close from the SessionEnd hook; never
-carries summary/next_action, added Phase 3, BD21) ·
+carries summary/next_action, added Phase 3, BD21; also appended by every
+write-back, MCP or hook-filed, in each OTHER record that registered the
+session and has not ended it, with reason `wrote back in <home>`, so one
+write-back ends a session everywhere it is open and doctor never grades it
+a live split; never re-homes or moves a binding, and a record where the
+session already ended gets nothing; end-every-part 1.1, D1) ·
 file_touched (path, op, ok?) · command_run (cmd, ok?, exit?) — `ok` is what the
 HOST said about the call (PostToolUse fires only on success, PostToolUseFailure
 only on failure) and `exit` the process status when the host supplies a number;
